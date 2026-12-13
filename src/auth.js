@@ -45,10 +45,16 @@ export async function verificarPinEquipo(db, pin) {
 
 export async function crearAdmin(db, usuario, nombre, clave) {
   const hash = await hashSecreto(clave);
-  db.prepare(`INSERT INTO admins (usuario, nombre, clave_hash) VALUES (?, ?, ?)
-    ON CONFLICT(usuario) DO UPDATE SET nombre = excluded.nombre, clave_hash = excluded.clave_hash`)
-    .run(usuario, nombre, hash);
+  db.transaction(() => {
+    db.prepare(`INSERT INTO admins (usuario, nombre, clave_hash) VALUES (?, ?, ?)
+      ON CONFLICT(usuario) DO UPDATE SET nombre = excluded.nombre, clave_hash = excluded.clave_hash`)
+      .run(usuario, nombre, hash);
+    // Cambiar la clave cierra las sesiones abiertas de ese socio (celular perdido, etc.).
+    db.prepare('DELETE FROM sesiones WHERE admin_id = (SELECT id FROM admins WHERE usuario = ?)').run(usuario);
+  })();
 }
+
+const VIDA_SESION_ADMIN_MS = 90 * 24 * 60 * 60 * 1000;
 
 export function crearSesion(db, rol, adminId = null) {
   const token = randomBytes(32).toString('hex');
@@ -59,8 +65,9 @@ export function crearSesion(db, rol, adminId = null) {
 
 export function leerSesion(db, token) {
   if (!token) return null;
-  const s = db.prepare('SELECT rol, admin_id, pin_version FROM sesiones WHERE token = ?').get(token);
+  const s = db.prepare('SELECT rol, admin_id, pin_version, creada FROM sesiones WHERE token = ?').get(token);
   if (!s) return null;
+  if (s.rol === 'admin' && Date.now() - Date.parse(s.creada) > VIDA_SESION_ADMIN_MS) return null;
   if (s.rol === 'equipo' && s.pin_version !== versionPin(db)) return null;
   return { rol: s.rol, adminId: s.admin_id };
 }

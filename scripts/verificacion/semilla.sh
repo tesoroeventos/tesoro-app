@@ -2,7 +2,7 @@
 # Levanta el servidor con datos de prueba en /tmp/verif
 set -e
 rm -rf /tmp/verif && mkdir -p /tmp/verif
-cd /home/claude/tesoro-app
+cd "$(dirname "$0")/../.."
 export DB_PATH=/tmp/verif/t.db ARCHIVOS_DIR=/tmp/verif/a BACKUP_DIR=/tmp/verif/b PORT=3998
 CLAVE=clave-matias node scripts/crear-admin.js matias "Matias" >/dev/null
 nohup node src/server.js > /tmp/verif/server.log 2>&1 &

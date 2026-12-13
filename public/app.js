@@ -1,4 +1,6 @@
 // App Tesoro Eventos: PWA sin framework. Rutas por hash.
+import { leerMonto, pesos } from './montos.js';
+
 const raiz = document.getElementById('app');
 const dialogo = document.getElementById('dialogo');
 
@@ -48,8 +50,6 @@ const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', '
 function fechaLocal(texto) { const [a, m, d] = texto.split('-').map(Number); return new Date(a, m - 1, d); }
 function etiquetaDia(texto) { const f = fechaLocal(texto); return `${DIAS[f.getDay()]} ${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')}`; }
 function hoyTexto() { const f = new Date(); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`; }
-const pesos = (n) => `$ ${Number(n).toLocaleString('es-AR')}`;
-function leerMonto(texto) { const d = String(texto ?? '').replace(/\D/g, ''); return d === '' ? null : Number(d); }
 
 let avisoTimer;
 function aviso(texto) {
@@ -287,7 +287,7 @@ async function bajarRider(id, boton) {
     const a = el('a', { href: url, download: nombreDeArchivo(res, 'rider') });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-  } catch (e) { aviso(e.message === 'Failed to fetch' ? 'Sin conexión: el rider se baja cuando vuelva la señal.' : e.message); }
+  } catch (e) { aviso(e instanceof ErrorApi ? e.message : 'Sin conexión: el rider se baja cuando vuelva la señal.'); }
   boton.disabled = false;
 }
 
@@ -343,7 +343,7 @@ async function vistaFormulario(id) {
       if (p.es_socio) return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre), el('span', { class: 'socio' }, 'Socio, va por el 50/50'), quitar);
       const input = el('input', { inputmode: 'numeric', 'aria-label': `Monto de ${p.nombre}`, value: item.monto == null ? '' : pesos(item.monto),
         onfocus: (e) => { e.target.value = item.monto ?? ''; },
-        onblur: (e) => { item.monto = leerMonto(e.target.value); e.target.value = item.monto == null ? '' : pesos(item.monto); } });
+        onblur: (e) => { item.monto = leerMonto(e.target.value); if (!Number.isNaN(item.monto)) e.target.value = item.monto == null ? '' : pesos(item.monto); } });
       return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre, p.activo ? '' : ' (de baja)'), input, quitar);
     }));
     const usados = new Set(personal.map((x) => x.id));
@@ -376,18 +376,30 @@ async function vistaFormulario(id) {
       monto: leerMonto(f.get('monto')),
       personal: personal.map((x) => ({ persona_id: x.id, monto: x.monto })),
     };
+    if (Number.isNaN(cuerpo.monto)) { error.textContent = 'El monto del evento va sin centavos, por ejemplo 900.000.'; return; }
+    const malo = personal.find((x) => Number.isNaN(x.monto));
+    if (malo) { error.textContent = `El monto de ${porId.get(malo.id).nombre} va sin centavos, por ejemplo 30.000.`; return; }
     if (archivoNuevo && archivoNuevo.size > 15 * 1024 * 1024) { error.textContent = 'El rider pesa más de 15 MB. Probá con uno más liviano.'; return; }
     const boton = form.querySelector('button[type="submit"]');
     boton.disabled = true;
+    let eventoId = id;
     try {
-      let eventoId = id;
       if (id) await api(`/eventos/${id}`, { metodo: 'PUT', cuerpo });
       else eventoId = (await api('/eventos', { metodo: 'POST', cuerpo })).id;
+    } catch (err) {
+      error.textContent = err instanceof ErrorApi ? err.message : 'No hay conexión. El evento no se guardó, probá de nuevo.';
+      boton.disabled = false;
+      return;
+    }
+    // El evento ya quedó guardado: si falla el rider se avisa, pero nunca se vuelve a crear el evento.
+    try {
       if (archivoNuevo) await api(`/eventos/${eventoId}/rider`, { metodo: 'PUT', archivo: archivoNuevo });
       else if (quitarRider) await api(`/eventos/${eventoId}/rider`, { metodo: 'DELETE' });
       aviso(id ? 'Evento guardado' : 'Evento cargado');
-      ir(`#/evento/${eventoId}`);
-    } catch (err) { error.textContent = err.message; boton.disabled = false; }
+    } catch (err) {
+      aviso(`El evento se guardó, pero el rider no: ${err instanceof ErrorApi ? err.message : 'no hay conexión'}. Subilo desde Editar.`);
+    }
+    ir(`#/evento/${eventoId}`);
   };
   form.addEventListener('submit', guardar);
 
@@ -407,7 +419,7 @@ async function vistaFormulario(id) {
     el('div', { class: 'fila-campos' }, campo('Servicio', 'servicio', ev?.servicio), campo('Vehículo', 'vehiculo', ev?.vehiculo)),
     el('label', { class: 'campo' }, 'Notas para el equipo', observaciones),
     campo('Monto del evento', 'monto', ev?.monto == null ? '' : pesos(ev.monto), { inputmode: 'numeric', placeholder: 'Si no tiene presupuesto, cargalo a mano',
-      onblur: (e) => { const m = leerMonto(e.target.value); e.target.value = m == null ? '' : pesos(m); } }),
+      onblur: (e) => { const m = leerMonto(e.target.value); if (!Number.isNaN(m)) e.target.value = m == null ? '' : pesos(m); } }),
     el('p', { class: 'nota' }, icono('candado'), 'El monto solo lo ven ustedes dos.'),
     el('h2', { class: 'seccion', style: 'font-size: 20px; margin: 8px 0 0' }, 'Personal'),
     listaPersonal,
@@ -455,7 +467,9 @@ function dialogoPersona(p, alGuardar) {
     el('div', { class: 'botones' },
       el('button', { class: 'boton suave chico', onclick: cerrarDialogo }, 'Cancelar'),
       el('button', { class: 'boton primario chico', onclick: async () => {
-        const cuerpo = { nombre: nombre.value, telefono: telefono.value, tarifa: leerMonto(tarifa.value) ?? 0, es_socio: socio.checked ? 1 : 0 };
+        const t = leerMonto(tarifa.value);
+        if (Number.isNaN(t)) { error.textContent = 'La tarifa va sin centavos, por ejemplo 30.000.'; return; }
+        const cuerpo = { nombre: nombre.value, telefono: telefono.value, tarifa: t ?? 0, es_socio: socio.checked ? 1 : 0 };
         if (p) cuerpo.activo = activa.checked ? 1 : 0;
         try {
           if (p) await api(`/personas/${p.id}`, { metodo: 'PUT', cuerpo });
@@ -518,7 +532,7 @@ async function mostrar() {
     if (e.status === 401) return;
     raiz.replaceChildren(el('section', {},
       el('h1', {}, 'No se pudo cargar'),
-      el('p', { class: 'subtitulo' }, e.status === 404 ? 'Ese evento ya no existe.' : e.message === 'Failed to fetch' ? 'No hay conexión. Probá de nuevo cuando vuelva la señal.' : e.message),
+      el('p', { class: 'subtitulo' }, e.status === 404 ? 'Ese evento ya no existe.' : !(e instanceof ErrorApi) ? 'No hay conexión. Probá de nuevo cuando vuelva la señal.' : e.message),
       el('div', { style: 'height: 20px' }),
       el('a', { class: 'boton suave', href: '#/' }, 'Volver a la agenda')));
   }

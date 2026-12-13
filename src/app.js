@@ -7,6 +7,7 @@ import { rutasEventos } from './rutas/eventos.js';
 
 export function createApp({ db, archivosDir, whatsapp }) {
   const app = express();
+  app.set('trust proxy', 1); // Railway pone un proxy adelante: req.ip es la IP real
   app.use(express.json());
   app.locals.db = db;
   app.locals.archivosDir = archivosDir;
