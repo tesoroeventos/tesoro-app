@@ -4,6 +4,7 @@ import { abrirDb } from './db.js';
 import { createApp } from './app.js';
 import { crearClienteWhatsApp } from './whatsapp.js';
 import { programarTareas } from './tareas.js';
+import { cargarSociosDesdeEntorno } from './socios-iniciales.js';
 
 const DB_PATH = process.env.DB_PATH || './data/tesoro.db';
 const ARCHIVOS_DIR = resolve(process.env.ARCHIVOS_DIR || './data/archivos');
@@ -12,6 +13,7 @@ const PORT = Number(process.env.PORT || 3000);
 
 mkdirSync(ARCHIVOS_DIR, { recursive: true });
 const db = abrirDb(DB_PATH);
+await cargarSociosDesdeEntorno(db);
 
 let whatsapp = null;
 if (process.env.ULTRAMSG_INSTANCE && process.env.ULTRAMSG_TOKEN) {
@@ -22,4 +24,4 @@ if (process.env.ULTRAMSG_INSTANCE && process.env.ULTRAMSG_TOKEN) {
 
 const app = createApp({ db, archivosDir: ARCHIVOS_DIR, whatsapp });
 programarTareas({ db, whatsapp, backupDir: BACKUP_DIR });
-app.listen(PORT, () => console.log(`Tesoro escuchando en el puerto ${PORT}`));
+app.listen(PORT, '0.0.0.0', () => console.log(`Tesoro escuchando en el puerto ${PORT}, base en ${DB_PATH}`));
