@@ -1,4 +1,7 @@
 import express from 'express';
+import { requiereEquipo } from './auth.js';
+import { rutasIngreso } from './rutas/ingreso.js';
+import { rutasAjustes } from './rutas/ajustes.js';
 
 export function createApp({ db, archivosDir, whatsapp }) {
   const app = express();
@@ -8,6 +11,9 @@ export function createApp({ db, archivosDir, whatsapp }) {
   app.locals.whatsapp = whatsapp;
 
   app.get('/api/salud', (req, res) => res.json({ ok: true }));
+  app.use('/api', rutasIngreso());
+  app.use('/api', rutasAjustes());
+  app.get('/api/eventos', requiereEquipo, (req, res) => res.json([]));
 
   return app;
 }
