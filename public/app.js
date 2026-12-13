@@ -130,7 +130,7 @@ function pantallaPin() {
   pintar();
   return el('section', { class: 'ingreso' },
     el('img', { class: 'logo', src: 'iconos/logo.png', alt: 'Tesoro, sonido, iluminación y DJs' }),
-    el('h1', { style: 'margin-top: 36px' }, 'Agenda del equipo'),
+    el('h1', { style: 'margin-top: 22px' }, 'Agenda del equipo'),
     el('p', { class: 'subtitulo' }, 'Poné el PIN que te pasaron Matias o Lucas.'),
     puntos,
     el('div', { class: 'teclado' }, teclas.map((t) => el('button', {
@@ -138,7 +138,6 @@ function pantallaPin() {
       onclick: () => tecla(t),
     }, t))),
     error,
-    el('div', { style: 'flex-grow: 1' }),
     el('a', { class: 'enlace', href: '#/socio', style: 'align-self: center' }, 'Soy socio, entrar con clave'),
   );
 }

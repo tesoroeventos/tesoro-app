@@ -60,9 +60,9 @@ h1 { font-weight: 700; font-size: 34px; line-height: 1.05; }
 .icono-boton { width: 44px; height: 44px; border-radius: 12px; border: none; background: var(--tablero); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 
 /* Ingreso */
-.ingreso { display: flex; flex-direction: column; min-height: calc(100vh - 60px); }
+.ingreso { display: flex; flex-direction: column; }
 .logo { width: 190px; height: auto; display: block; }
-.puntos { display: flex; gap: 16px; margin: 32px 0 28px; min-height: 18px; }
+.puntos { display: flex; gap: 16px; margin: 24px 0 22px; min-height: 18px; }
 .puntos span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #3A4B6E; }
 .puntos span.lleno { background: var(--lima); border-color: var(--lima); }
 .teclado { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -70,7 +70,7 @@ h1 { font-weight: 700; font-size: 34px; line-height: 1.05; }
 .teclado button.accion { font-family: var(--texto); font-size: 17px; font-weight: 600; }
 .teclado button.entrar { background: var(--lima); color: var(--sobre-lima); }
 .teclado button:active { transform: scale(.97); }
-.error { color: #F7B4AE; font-size: 15px; margin: 12px 0 0; min-height: 22px; }
+.error { color: #F7B4AE; font-size: 15px; margin: 8px 0 0; min-height: 22px; }
 
 /* Campos */
 .campo { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--niebla); min-width: 0; flex: 1 1 0; }

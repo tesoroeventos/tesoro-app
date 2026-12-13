@@ -1,4 +1,4 @@
-const CACHE = 'tesoro-v3';
+const CACHE = 'tesoro-v4';
 const SHELL = ['./', 'index.html', 'estilos.css', 'app.js', 'montos.js', 'manifest.webmanifest', 'iconos/logo.png', 'iconos/icono-192.png',
   'fuentes/barlow-latin-400-normal.woff2', 'fuentes/barlow-latin-500-normal.woff2', 'fuentes/barlow-latin-600-normal.woff2', 'fuentes/barlow-condensed-latin-600-normal.woff2', 'fuentes/barlow-condensed-latin-700-normal.woff2', 'fuentes/permanent-marker-latin-400-normal.woff2'];
 
