@@ -136,3 +136,14 @@ El corte es al empezar 2027: se hace la migración final de datos, la app pasa a
 - Cómo se guardan las sesiones del PIN y de los admins.
 - Dónde se guardan los archivos subidos (volumen de Railway u otro).
 - Diseño visual dentro de la marca, a validar con bocetos.
+
+## Aspecto (aprobado por Matias el 13/12/2026)
+
+Bocetos: lienzo "App Tesoro, bocetos etapa 1" (https://claude.ai/artifact/NhrutmvmnboNQ195rdzyHV).
+
+- Fondo azul noche #0F1A2E, superficies #18253F, líneas #2B3A5A / #22304D, texto #E9EDF2, texto secundario #9AA6BD.
+- Verde lima de la marca #C3D118 para lo propio ("Mis eventos", el nombre de uno) y las acciones principales; texto oscuro #10180A encima.
+- Estados: Confirmado lima, Pendiente #F0A43A, Tentativo #79B4E8, Cancelado #F0625A (tachado).
+- Los días se rotulan como cinta de gaffer escrita con fibrón (Permanent Marker): cinta lima para los eventos propios, blanca #E7E3D6 para el resto.
+- Tipografía: Barlow Condensed para títulos y números, Barlow para el texto.
+- Logo: el sticker de Tesoro con borde blanco, sobre el fondo azul.
