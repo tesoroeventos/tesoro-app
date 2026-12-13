@@ -50,6 +50,7 @@ La idea es una sola app para celular, nueva, propia de Tesoro, que reemplaza tod
 - Cada evento puede tener rider (PDF o imagen subido por los admins) y hoja de ruta; si están, se descargan desde el evento.
 - El personal se elige de la lista de personas de Ajustes, nunca escrito a mano.
 - Al asignar personal, cada persona toma su tarifa por defecto; el admin puede cambiar el monto de una persona en ese evento puntual.
+- Actualización 13/12/2026 (Matias): no hay tarifa fija por persona. Lo que cobra cada uno depende del trabajo, el lugar, las horas y el tipo de evento. Por ahora la tarifa queda en 0 y el monto se carga a mano en cada evento si hace falta. Cómo se calcula el pago del personal se define en la etapa de finanzas, antes de armar el pase automático.
 
 ### Avisos de WhatsApp de la agenda
 
