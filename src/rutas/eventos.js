@@ -1,0 +1,134 @@
+import { Router } from 'express';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { requiereEquipo, requiereAdmin } from '../auth.js';
+import { hoyAR, esFechaValida } from '../fechas.js';
+
+export const ESTADOS = ['Confirmado', 'Pendiente', 'Tentativo', 'Cancelado'];
+const TEXTOS = ['cliente', 'lugar', 'servicio', 'vehiculo', 'observaciones'];
+
+function personalDe(db, eventoId, admin) {
+  const filas = db.prepare(`SELECT p.id, p.nombre, a.monto FROM asignaciones a JOIN personas p ON p.id = a.persona_id
+    WHERE a.evento_id = ? ORDER BY p.nombre COLLATE NOCASE`).all(eventoId);
+  return filas.map((f) => (admin ? f : { id: f.id, nombre: f.nombre }));
+}
+
+export function armarEvento(db, fila, admin) {
+  const ev = {
+    id: fila.id, fecha: fila.fecha, estado: fila.estado, tipo: fila.tipo,
+    cliente: fila.cliente, lugar: fila.lugar, servicio: fila.servicio, vehiculo: fila.vehiculo,
+    observaciones: fila.observaciones, tieneRider: !!fila.rider_archivo,
+    personal: personalDe(db, fila.id, admin),
+  };
+  if (admin) {
+    ev.monto = fila.monto;
+    ev.riderNombre = fila.rider_nombre;
+  }
+  return ev;
+}
+
+function validar(db, body, idEvento) {
+  const fecha = body.fecha;
+  if (!esFechaValida(fecha)) return { error: 'La fecha no es válida' };
+  if (!ESTADOS.includes(body.estado)) return { error: 'El estado no es válido' };
+  const tipo = String(body.tipo ?? '').trim();
+  if (!tipo) return { error: 'Falta el tipo de evento' };
+  let monto = null;
+  if (body.monto !== undefined && body.monto !== null && body.monto !== '') {
+    monto = Number(body.monto);
+    if (!Number.isInteger(monto) || monto < 0) return { error: 'El monto tiene que ser un número entero, sin centavos' };
+  }
+  const datos = { fecha, estado: body.estado, tipo, monto };
+  for (const c of TEXTOS) datos[c] = body[c] == null ? null : String(body[c]).trim() || null;
+
+  const yaAsignados = new Set(idEvento
+    ? db.prepare('SELECT persona_id FROM asignaciones WHERE evento_id = ?').all(idEvento).map((r) => r.persona_id)
+    : []);
+  const personal = [];
+  const vistos = new Set();
+  for (const item of Array.isArray(body.personal) ? body.personal : []) {
+    const pid = Number(item?.persona_id);
+    if (vistos.has(pid)) continue;
+    vistos.add(pid);
+    const p = db.prepare('SELECT id, nombre, tarifa, activo, es_socio FROM personas WHERE id = ?').get(pid);
+    if (!p) return { error: 'Una de las personas no existe' };
+    if (!p.activo && !yaAsignados.has(p.id)) return { error: `${p.nombre} está dada de baja` };
+    let m = p.tarifa;
+    if (item.monto !== undefined && item.monto !== null && item.monto !== '') {
+      m = Number(item.monto);
+      if (!Number.isInteger(m) || m < 0) return { error: `El monto de ${p.nombre} no es válido` };
+    }
+    personal.push({ persona_id: p.id, monto: p.es_socio ? 0 : m });
+  }
+  return { datos, personal };
+}
+
+function guardarPersonal(db, eventoId, personal) {
+  db.prepare('DELETE FROM asignaciones WHERE evento_id = ?').run(eventoId);
+  const ins = db.prepare('INSERT INTO asignaciones (evento_id, persona_id, monto) VALUES (?, ?, ?)');
+  for (const p of personal) ins.run(eventoId, p.persona_id, p.monto);
+}
+
+export function borrarArchivoRider(archivosDir, archivo) {
+  if (archivo) rmSync(join(archivosDir, archivo), { force: true });
+}
+
+export function rutasEventos() {
+  const r = Router();
+
+  r.get('/eventos', requiereEquipo, (req, res) => {
+    const db = req.app.locals.db;
+    const desde = esFechaValida(req.query.desde) ? req.query.desde : hoyAR();
+    const hasta = esFechaValida(req.query.hasta) ? req.query.hasta : '9999-12-31';
+    const filas = db.prepare('SELECT * FROM eventos WHERE fecha >= ? AND fecha <= ? ORDER BY fecha, id').all(desde, hasta);
+    res.json(filas.map((f) => armarEvento(db, f, req.sesion.rol === 'admin')));
+  });
+
+  r.get('/eventos/:id', requiereEquipo, (req, res) => {
+    const db = req.app.locals.db;
+    const fila = db.prepare('SELECT * FROM eventos WHERE id = ?').get(Number(req.params.id));
+    if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
+    res.json(armarEvento(db, fila, req.sesion.rol === 'admin'));
+  });
+
+  r.post('/eventos', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const { error, datos, personal } = validar(db, req.body ?? {}, null);
+    if (error) return res.status(400).json({ error });
+    const ahora = new Date().toISOString();
+    const id = db.transaction(() => {
+      const info = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, observaciones, monto, creado, actualizado)
+        VALUES (@fecha, @estado, @tipo, @cliente, @lugar, @servicio, @vehiculo, @observaciones, @monto, @ahora, @ahora)`).run({ ...datos, ahora });
+      const nuevo = Number(info.lastInsertRowid);
+      guardarPersonal(db, nuevo, personal);
+      return nuevo;
+    })();
+    res.status(201).json({ id });
+  });
+
+  r.put('/eventos/:id', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const id = Number(req.params.id);
+    if (!db.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
+    const { error, datos, personal } = validar(db, req.body ?? {}, id);
+    if (error) return res.status(400).json({ error });
+    db.transaction(() => {
+      db.prepare(`UPDATE eventos SET fecha = @fecha, estado = @estado, tipo = @tipo, cliente = @cliente, lugar = @lugar,
+        servicio = @servicio, vehiculo = @vehiculo, observaciones = @observaciones, monto = @monto, actualizado = @ahora
+        WHERE id = @id`).run({ ...datos, id, ahora: new Date().toISOString() });
+      guardarPersonal(db, id, personal);
+    })();
+    res.status(204).end();
+  });
+
+  r.delete('/eventos/:id', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
+    if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
+    db.prepare('DELETE FROM eventos WHERE id = ?').run(Number(req.params.id));
+    borrarArchivoRider(req.app.locals.archivosDir, fila.rider_archivo);
+    res.status(204).end();
+  });
+
+  return r;
+}

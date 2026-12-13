@@ -1,8 +1,8 @@
 import express from 'express';
-import { requiereEquipo } from './auth.js';
 import { rutasIngreso } from './rutas/ingreso.js';
 import { rutasAjustes } from './rutas/ajustes.js';
 import { rutasPersonas } from './rutas/personas.js';
+import { rutasEventos } from './rutas/eventos.js';
 
 export function createApp({ db, archivosDir, whatsapp }) {
   const app = express();
@@ -15,7 +15,7 @@ export function createApp({ db, archivosDir, whatsapp }) {
   app.use('/api', rutasIngreso());
   app.use('/api', rutasAjustes());
   app.use('/api', rutasPersonas());
-  app.get('/api/eventos', requiereEquipo, (req, res) => res.json([]));
+  app.use('/api', rutasEventos());
 
   return app;
 }
