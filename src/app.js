@@ -1,4 +1,5 @@
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import { rutasIngreso } from './rutas/ingreso.js';
 import { rutasAjustes } from './rutas/ajustes.js';
 import { rutasPersonas } from './rutas/personas.js';
@@ -16,6 +17,9 @@ export function createApp({ db, archivosDir, whatsapp }) {
   app.use('/api', rutasAjustes());
   app.use('/api', rutasPersonas());
   app.use('/api', rutasEventos());
+
+  app.use('/api', (req, res) => res.status(404).json({ error: 'No existe' }));
+  app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
 
   return app;
 }
