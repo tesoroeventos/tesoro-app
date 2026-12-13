@@ -89,6 +89,7 @@ La idea es una sola app para celular, nueva, propia de Tesoro, que reemplaza tod
   - Reparto de la ganancia 50/50 entre Matias y Lucas (después de personal y gastos) y pagos a socios.
   - Resumen del mes arriba de todo.
 - Pase automático: el día del evento, el evento entra a finanzas con tipo, lugar, fecha, personal con su monto y el monto del presupuesto.
+- Pedido de Matias (13/12/2026), para la etapa de finanzas: gastos del personal por evento. Cada persona carga desde el evento un gasto suyo (ticket de comida, combustible u otro) con el monto y, si tiene, la foto del ticket. Eso aparece en finanzas como gasto de ese evento. A definir en esa etapa: si los socios lo aprueban antes de que cuente, si se le devuelve a la persona junto con su pago, y cómo se sabe quién lo cargó, ya que el equipo entra con un PIN único.
 - Decisiones de Claude sobre el pase (a revisar por Matias):
   - Evento y finanzas son el mismo registro: "pasar a finanzas" significa que desde su fecha el evento aparece en finanzas. No se copia nada, así que si después cambian el personal o un monto, finanzas lo refleja. Una vez que a una persona se le registra el pago de ese evento, su monto queda fijo.
   - Pasan los eventos confirmados. Los tentativos o pendientes no pasan hasta que se confirman; los cancelados no pasan, y si un evento se cancela después de su fecha sale de finanzas salvo que ya tenga cobros o pagos, en cuyo caso queda marcado como cancelado para que los socios lo resuelvan.
