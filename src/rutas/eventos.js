@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { rmSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import multer from 'multer';
 import { requiereEquipo, requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
 
@@ -73,6 +74,26 @@ export function borrarArchivoRider(archivosDir, archivo) {
   if (archivo) rmSync(join(archivosDir, archivo), { force: true });
 }
 
+const TIPOS_RIDER = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const MAX_RIDER = 15 * 1024 * 1024;
+
+function subidaRider(archivosDir) {
+  const dir = join(archivosDir, 'riders');
+  return multer({
+    storage: multer.diskStorage({
+      destination: (req, file, cb) => { mkdirSync(dir, { recursive: true }); cb(null, dir); },
+      filename: (req, file, cb) => cb(null, `${req.params.id}-${Date.now()}.${TIPOS_RIDER[file.mimetype]}`),
+    }),
+    defParamCharset: 'utf8',
+    limits: { fileSize: MAX_RIDER, files: 1 },
+    fileFilter: (req, file, cb) => {
+      if (TIPOS_RIDER[file.mimetype]) return cb(null, true);
+      req.riderRechazado = true;
+      cb(null, false);
+    },
+  }).single('archivo');
+}
+
 export function rutasEventos() {
   const r = Router();
 
@@ -126,6 +147,40 @@ export function rutasEventos() {
     const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
     if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
     db.prepare('DELETE FROM eventos WHERE id = ?').run(Number(req.params.id));
+    borrarArchivoRider(req.app.locals.archivosDir, fila.rider_archivo);
+    res.status(204).end();
+  });
+
+  r.put('/eventos/:id/rider', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const archivosDir = req.app.locals.archivosDir;
+    const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
+    if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
+    subidaRider(archivosDir)(req, res, (err) => {
+      if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'El archivo pesa más de 15 MB' });
+      if (err) return res.status(400).json({ error: 'No se pudo subir el archivo' });
+      if (req.riderRechazado) return res.status(400).json({ error: 'El rider tiene que ser PDF o imagen' });
+      if (!req.file) return res.status(400).json({ error: 'Falta el archivo' });
+      const nuevo = join('riders', req.file.filename);
+      db.prepare('UPDATE eventos SET rider_archivo = ?, rider_nombre = ?, actualizado = ? WHERE id = ?')
+        .run(nuevo, req.file.originalname, new Date().toISOString(), Number(req.params.id));
+      borrarArchivoRider(archivosDir, fila.rider_archivo);
+      res.status(204).end();
+    });
+  });
+
+  r.get('/eventos/:id/rider', requiereEquipo, (req, res) => {
+    const fila = req.app.locals.db.prepare('SELECT rider_archivo, rider_nombre FROM eventos WHERE id = ?').get(Number(req.params.id));
+    if (!fila?.rider_archivo) return res.status(404).json({ error: 'Este evento no tiene rider' });
+    res.download(resolve(req.app.locals.archivosDir, fila.rider_archivo), fila.rider_nombre || 'rider');
+  });
+
+  r.delete('/eventos/:id/rider', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
+    if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
+    db.prepare('UPDATE eventos SET rider_archivo = NULL, rider_nombre = NULL, actualizado = ? WHERE id = ?')
+      .run(new Date().toISOString(), Number(req.params.id));
     borrarArchivoRider(req.app.locals.archivosDir, fila.rider_archivo);
     res.status(204).end();
   });
