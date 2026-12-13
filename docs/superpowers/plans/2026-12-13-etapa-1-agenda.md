@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Repo nuevo `tesoroeventos/tesoro-app` en GitHub; Railway publica en cada push a `main`.
-- `package.json` con `"type": "module"`; scripts `"start": "node src/server.js"` y `"test": "node --test"`.
+- Node 22 (better-sqlite3 13 no anda con Node 20). `package.json` con `"type": "module"`; scripts `"start": "node src/server.js"` y `"test": "node --test"`.
 - Fechas de eventos siempre como texto `yyyy-mm-dd`. Nunca `toISOString()` para fechas de eventos. En el frontend se parsean partiendo por `-` y armando `new Date(año, mes - 1, día)`.
 - "Hoy" y las tareas programadas se calculan en `America/Argentina/Buenos_Aires` (Railway corre en UTC).
 - Montos en pesos enteros (`INTEGER`).
