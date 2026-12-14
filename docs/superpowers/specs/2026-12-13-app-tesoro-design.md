@@ -65,6 +65,16 @@ La idea es una sola app para celular, nueva, propia de Tesoro, que reemplaza tod
 - Los admins pueden marcarla como urgente y queda arriba de todo.
 - Los riders de bandas que estaban pensados para la app de novedades van al evento, junto con el rider.
 
+#### Novedades: detalle acordado el 14/12/2026
+
+- Datos: qué hay que hacer (texto corto, obligatorio), tipo (Armar, Reparar, Retirar, Otro), para cuándo (fecha opcional), dónde (texto opcional), evento de la agenda (opcional), una foto opcional (JPG, PNG o WebP, hasta 10 MB) y la marca de urgente.
+- Estados: Pendiente, Hecha y Cerrada. La marca como hecha el asignado o un socio. La cierran solo los socios, que también la pueden reabrir. Si la fecha pasó y sigue pendiente, figura como vencida, en rojo.
+- WhatsApp al asignar (decisiones de Claude): al crearla se avisa a cada asignado activo que tenga teléfono. Al editarla, solo a los que se suman. Si un aviso falla, la novedad se guarda igual y la app les dice a los socios a quién no le llegó. No se avisa por WhatsApp cuando alguien la marca hecha: los socios lo ven en la app con un contador "para cerrar".
+- Texto del aviso: "Tesoro Eventos: tenés una novedad nueva. <Tipo>: <qué hacer>. Para el <día dd/mm>. Entrá a la app para verla." (sin fecha si no tiene; con el link si está la variable APP_URL).
+- Quién la marca hecha (decisión de Claude): como el equipo entra con PIN único, el celular manda la persona elegida y el servidor solo acepta si esa persona está asignada. No hay forma de comprobar que sea ella: se aceptó porque las novedades no son privadas.
+- Las cerradas no se muestran por defecto; los socios pueden verlas con un filtro.
+- Navegación: abajo, dos pestañas, Agenda y Novedades, con el número de pendientes propias (equipo) o de novedades para cerrar (socios).
+
 ### Presupuestos (admins)
 
 - Hace lo que hace hoy la PWA de presupuestos (tesoroeventos.github.io/presupuestos): numeración correlativa compartida entre los dos socios, PDF con el logo de Tesoro, compartir por WhatsApp, estados (Presupuestado, Confirmado, Señado, Cobrado, Cancelado). La numeración sigue desde el último número del Registro actual.
