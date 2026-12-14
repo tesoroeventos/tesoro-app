@@ -7,6 +7,7 @@ import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendien
 import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
 import { vistaEditorHoja } from './hoja/editor.js';
+import './hoja/pestanas-plano-luces.js';
 import { vistaPresupuestos, vistaFormularioPresupuesto, vistaDocumentoPresupuesto, vistaAjustesPresupuestos } from './presupuestos.js';
 
 const raiz = document.getElementById('app');

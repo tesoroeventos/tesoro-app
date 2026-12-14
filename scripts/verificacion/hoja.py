@@ -95,6 +95,50 @@ def editor(b):
     check('el otro ve lo último', otro.input_value('input[aria-label="Contacto en el lugar"]') == 'Rosa (encargada) 11 5555-0000')
     ctx2.close(); ctx.close()
 
+def asegurar_hoja():
+    ev = evento_hoja()
+    try: api(f'/eventos/{ev}/hoja')
+    except Exception: api(f'/eventos/{ev}/hoja', {}, 'POST')
+    if not any(l['nombre'] == 'Beam' for l in api('/catalogos/luces')):
+        api('/catalogos/luces', {'nombre': 'Beam', 'sigla': 'B', 'color': '#7F77DD'})
+    return ev
+
+def plano(b):
+    ev = asegurar_hoja()
+    ctx, pg = socio(b)
+    pg.goto(B + f'/#/evento/{ev}/hoja/editar'); pg.wait_for_selector('.pestanas-hoja')
+    pg.click('.pestanas-hoja button:text-is("Plano")'); pg.wait_for_selector('#cajaPlano svg')
+    pg.click('.paleta button:text-is("Tarima")'); pg.click('.paleta button:text-is("PA")')
+    pg.fill('input[aria-label="Nombre en el plano"]', 'QSC <1> & "izq"')
+    esperar_guardado(pg)
+    antes = [i for i in api(f'/eventos/{ev}/hoja')['borrador']['plano']['items'] if i['t'] == 'pa'][0]['x']
+    caja = pg.locator('#cajaPlano g[data-id]').nth(1).bounding_box()
+    pg.mouse.move(caja['x'] + caja['width'] / 2, caja['y'] + caja['height'] / 2); pg.mouse.down()
+    pg.mouse.move(caja['x'] + caja['width'] / 2 + 60, caja['y'] + caja['height'] / 2 + 10, steps=6); pg.mouse.up()
+    esperar_guardado(pg)
+    pa = [i for i in api(f'/eventos/{ev}/hoja')['borrador']['plano']['items'] if i['t'] == 'pa'][0]
+    check('arrastrar mueve la PA', pa['x'] > antes)
+    check('el nombre se ve tal cual en el plano', 'QSC <1> & "izq"' in pg.inner_text('#cajaPlano'))
+    pg.screenshot(path=D + 'h5-plano.png', full_page=True)
+    pg.click('.pestanas-hoja button:text-is("Luces")')
+    pg.click('button:has-text("Agregar truss")')
+    pg.fill('input[aria-label="Nombre de la estructura 1"]', 'Truss central')
+    pg.select_option('select[aria-label="Tipo de luz para la estructura 1"]', label='Beam')
+    pg.fill('input[aria-label="Cantidad para la estructura 1"]', '4'); pg.click('button:text-is("Agregar luces")')
+    pg.click('button[aria-label="Luz 1"]'); pg.fill('dialog input[aria-label="Address"]', '17'); pg.click('dialog button:text-is("Siguiente luz")')
+    pg.click('dialog button:text-is("Borrar luz")') if False else None
+    pg.keyboard.press('Escape')
+    esperar_guardado(pg)
+    pg.click('text=Ver cómo sale la planta')
+    pg.screenshot(path=D + 'h6-luces.png', full_page=True)
+    pg.reload(); pg.wait_for_selector('.pestanas-hoja')
+    pg.click('.pestanas-hoja button:text-is("Luces")')
+    check('la luz 1 queda con su address', '1.017' in pg.inner_text('button[aria-label="Luz 1"]'))
+    check('hay 4 luces', pg.locator('.luz').count() == 4)
+    pg.click('.pestanas-hoja button:text-is("Datos")')
+    check('falta completar cuenta las luces sin address', '3 de 4 luces sin address' in pg.inner_text('.falta'))
+    ctx.close()
+
 def catalogos(b):
     ctx, pg = socio(b)
     pg.goto(B + '/#/ajustes'); pg.wait_for_selector('.persona')

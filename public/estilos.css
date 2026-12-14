@@ -307,6 +307,25 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .barra-hoja { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--noche); border-top: 1px solid var(--linea); z-index: 5; max-width: 720px; margin: 0 auto; }
 .barra-hoja .boton { min-height: 48px; }
 
+.papel-plano { background: #fff; border-radius: 10px; overflow: hidden; margin-top: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.papel-plano svg { display: block; width: 100%; height: auto; }
+.paleta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.paleta button { display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linea); background: var(--tablero); color: var(--tiza); font-size: 14px; font-family: inherit; }
+.paleta .punto { width: 12px; height: 12px; border-radius: 3px; }
+.panel-elemento { margin-top: 12px; }
+.panel-elemento h3 { margin: 0; font-size: 18px; }
+.estructura { margin-top: 12px; }
+.luces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.luz { width: 52px; min-height: 60px; border-radius: 10px; border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: inherit; padding: 2px; line-height: 1.1; }
+.luz .n { font-size: 12px; opacity: .85; }
+.luz .s { font-size: 17px; font-weight: 700; }
+.luz .a { font-size: 11px; }
+.luz.sin-address { border-color: var(--pendiente); }
+.agregar-luces { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; gap: 8px; margin-top: 12px; align-items: center; }
+.agregar-luces .boton.chico { margin-top: 0; }
+.peligro-texto { color: var(--cancelado); padding: 0 10px; }
+.editor-hoja .mini { padding: 0 10px; }
+
 /* Documento del presupuesto (A4 a 794 px). Medidas fijas: no depende del tamaño de la pantalla. */
 .hoja { width: 794px; min-height: 1123px; background: #FFFFFF; color: #0F1A2E; font-family: var(--texto); display: flex; flex-direction: column; }
 .dp-cabeza { background: #0F1A2E; padding: 32px 56px 28px; display: flex; justify-content: space-between; align-items: center; }
