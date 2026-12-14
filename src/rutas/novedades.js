@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import multer from 'multer';
 import { requiereEquipo, requiereAdmin } from '../auth.js';
 import { esFechaValida } from '../fechas.js';
 
@@ -56,6 +59,28 @@ function guardarAsignados(db, id, asignados) {
   const ins = db.prepare('INSERT INTO novedad_asignados (novedad_id, persona_id) VALUES (?, ?)');
   for (const pid of asignados) ins.run(id, pid);
 }
+
+const TIPOS_FOTO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const MAX_FOTO = 10 * 1024 * 1024;
+
+function subidaFoto(archivosDir) {
+  const dir = join(archivosDir, 'novedades');
+  return multer({
+    storage: multer.diskStorage({
+      destination: (req, file, cb) => { mkdirSync(dir, { recursive: true }); cb(null, dir); },
+      filename: (req, file, cb) => cb(null, `${Number(req.params.id)}-${Date.now()}.${TIPOS_FOTO[file.mimetype]}`),
+    }),
+    defParamCharset: 'utf8',
+    limits: { fileSize: MAX_FOTO, files: 1 },
+    fileFilter: (req, file, cb) => {
+      if (TIPOS_FOTO[file.mimetype]) return cb(null, true);
+      req.fotoRechazada = true;
+      cb(null, false);
+    },
+  }).single('archivo');
+}
+
+const borrarFoto = (archivosDir, archivo) => { if (archivo) rmSync(join(archivosDir, archivo), { force: true }); };
 
 export function rutasNovedades({ alAsignar = async () => SIN_AVISOS() } = {}) {
   const r = Router();
@@ -149,9 +174,42 @@ export function rutasNovedades({ alAsignar = async () => SIN_AVISOS() } = {}) {
 
   r.delete('/novedades/:id', requiereAdmin, (req, res) => {
     const db = req.app.locals.db;
-    const f = db.prepare('SELECT id FROM novedades WHERE id = ?').get(Number(req.params.id));
+    const f = db.prepare('SELECT id, foto_archivo FROM novedades WHERE id = ?').get(Number(req.params.id));
     if (!f) return res.status(404).json({ error: 'No existe esa novedad' });
     db.prepare('DELETE FROM novedades WHERE id = ?').run(f.id);
+    borrarFoto(req.app.locals.archivosDir, f.foto_archivo);
+    res.status(204).end();
+  });
+
+  r.put('/novedades/:id/foto', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const archivosDir = req.app.locals.archivosDir;
+    const f = leer(req, res);
+    if (!f) return;
+    subidaFoto(archivosDir)(req, res, (err) => {
+      if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'La foto pesa más de 10 MB' });
+      if (err) return res.status(400).json({ error: 'No se pudo subir la foto' });
+      if (req.fotoRechazada) return res.status(400).json({ error: 'La foto tiene que ser JPG, PNG o WebP' });
+      if (!req.file) return res.status(400).json({ error: 'Falta la foto' });
+      db.prepare('UPDATE novedades SET foto_archivo = ?, actualizada = ? WHERE id = ?')
+        .run(join('novedades', req.file.filename), new Date().toISOString(), f.id);
+      borrarFoto(archivosDir, f.foto_archivo);
+      res.status(204).end();
+    });
+  });
+
+  r.get('/novedades/:id/foto', requiereEquipo, (req, res) => {
+    const f = leer(req, res);
+    if (!f) return;
+    if (!f.foto_archivo) return res.status(404).json({ error: 'Esta novedad no tiene foto' });
+    res.sendFile(resolve(req.app.locals.archivosDir, f.foto_archivo));
+  });
+
+  r.delete('/novedades/:id/foto', requiereAdmin, (req, res) => {
+    const f = leer(req, res);
+    if (!f) return;
+    req.app.locals.db.prepare('UPDATE novedades SET foto_archivo = NULL, actualizada = ? WHERE id = ?').run(new Date().toISOString(), f.id);
+    borrarFoto(req.app.locals.archivosDir, f.foto_archivo);
     res.status(204).end();
   });
 
