@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { mkdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import multer from 'multer';
+import { resolve } from 'node:path';
+import { recibirImagen, borrarArchivo } from '../subidas.js';
 import { requiereEquipo, requiereAdmin } from '../auth.js';
 import { esFechaValida } from '../fechas.js';
 
@@ -60,27 +59,7 @@ function guardarAsignados(db, id, asignados) {
   for (const pid of asignados) ins.run(id, pid);
 }
 
-const TIPOS_FOTO = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-const MAX_FOTO = 10 * 1024 * 1024;
-
-function subidaFoto(archivosDir) {
-  const dir = join(archivosDir, 'novedades');
-  return multer({
-    storage: multer.diskStorage({
-      destination: (req, file, cb) => { mkdirSync(dir, { recursive: true }); cb(null, dir); },
-      filename: (req, file, cb) => cb(null, `${Number(req.params.id)}-${Date.now()}.${TIPOS_FOTO[file.mimetype]}`),
-    }),
-    defParamCharset: 'utf8',
-    limits: { fileSize: MAX_FOTO, files: 1 },
-    fileFilter: (req, file, cb) => {
-      if (TIPOS_FOTO[file.mimetype]) return cb(null, true);
-      req.fotoRechazada = true;
-      cb(null, false);
-    },
-  }).single('archivo');
-}
-
-const borrarFoto = (archivosDir, archivo) => { if (archivo) rmSync(join(archivosDir, archivo), { force: true }); };
+const borrarFoto = borrarArchivo;
 
 export function rutasNovedades({ alAsignar = async () => SIN_AVISOS() } = {}) {
   const r = Router();
@@ -186,13 +165,9 @@ export function rutasNovedades({ alAsignar = async () => SIN_AVISOS() } = {}) {
     const archivosDir = req.app.locals.archivosDir;
     const f = leer(req, res);
     if (!f) return;
-    subidaFoto(archivosDir)(req, res, (err) => {
-      if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'La foto pesa más de 10 MB' });
-      if (err) return res.status(400).json({ error: 'No se pudo subir la foto' });
-      if (req.fotoRechazada) return res.status(400).json({ error: 'La foto tiene que ser JPG, PNG o WebP' });
-      if (!req.file) return res.status(400).json({ error: 'Falta la foto' });
-      db.prepare('UPDATE novedades SET foto_archivo = ?, actualizada = ? WHERE id = ?')
-        .run(join('novedades', req.file.filename), new Date().toISOString(), f.id);
+    recibirImagen(req, res, 'novedades', (err, ruta) => {
+      if (err) return res.status(err.status).json({ error: err.error });
+      db.prepare('UPDATE novedades SET foto_archivo = ?, actualizada = ? WHERE id = ?').run(ruta, new Date().toISOString(), f.id);
       borrarFoto(archivosDir, f.foto_archivo);
       res.status(204).end();
     });
