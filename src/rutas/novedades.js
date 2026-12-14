@@ -109,6 +109,44 @@ export function rutasNovedades({ alAsignar = async () => SIN_AVISOS() } = {}) {
     res.json({ avisos });
   });
 
+  const leer = (req, res) => {
+    const f = req.app.locals.db.prepare('SELECT * FROM novedades WHERE id = ?').get(Number(req.params.id));
+    if (!f) res.status(404).json({ error: 'No existe esa novedad' });
+    return f;
+  };
+  const cambiar = (db, id, estado, hechaPor, hechaEn) => db.prepare(
+    'UPDATE novedades SET estado = ?, hecha_por = ?, hecha_en = ?, actualizada = ? WHERE id = ?',
+  ).run(estado, hechaPor, hechaEn, new Date().toISOString(), id);
+  const devolver = (req, res, id) => res.json(armarNovedad(req.app.locals.db, req.app.locals.db.prepare('SELECT * FROM novedades WHERE id = ?').get(id)));
+
+  r.post('/novedades/:id/hecha', requiereEquipo, (req, res) => {
+    const db = req.app.locals.db;
+    const f = leer(req, res);
+    if (!f) return;
+    let personaId = req.body?.persona_id == null || req.body.persona_id === '' ? null : Number(req.body.persona_id);
+    if (req.sesion.rol !== 'admin' && (personaId == null || !asignadosDe(db, f.id).includes(personaId))) {
+      return res.status(403).json({ error: 'Esta novedad no es tuya' });
+    }
+    if (personaId != null && !db.prepare('SELECT 1 FROM personas WHERE id = ?').get(personaId)) personaId = null;
+    if (f.estado === 'Cerrada') return res.status(409).json({ error: 'Ya está cerrada' });
+    if (f.estado === 'Pendiente') cambiar(db, f.id, 'Hecha', personaId, new Date().toISOString());
+    devolver(req, res, f.id);
+  });
+
+  r.post('/novedades/:id/cerrar', requiereAdmin, (req, res) => {
+    const f = leer(req, res);
+    if (!f) return;
+    cambiar(req.app.locals.db, f.id, 'Cerrada', f.hecha_por, f.hecha_en);
+    devolver(req, res, f.id);
+  });
+
+  r.post('/novedades/:id/reabrir', requiereAdmin, (req, res) => {
+    const f = leer(req, res);
+    if (!f) return;
+    cambiar(req.app.locals.db, f.id, 'Pendiente', null, null);
+    devolver(req, res, f.id);
+  });
+
   r.delete('/novedades/:id', requiereAdmin, (req, res) => {
     const db = req.app.locals.db;
     const f = db.prepare('SELECT id FROM novedades WHERE id = ?').get(Number(req.params.id));
