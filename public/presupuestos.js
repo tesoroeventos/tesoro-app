@@ -139,7 +139,7 @@ export async function vistaFormularioPresupuesto(id) {
 
 /* ---------- PDF ---------- */
 const cargados = new Map();
-function cargarScript(src) {
+export function cargarScript(src) {
   if (!cargados.has(src)) {
     cargados.set(src, new Promise((resolver, rechazar) => {
       const s = el('script', { src });
@@ -206,7 +206,7 @@ function descargar(archivo) {
 }
 
 // Devuelve true si el archivo se compartió o se descargó; false si el celular pide otro toque.
-async function compartirODescargar(archivo) {
+export async function compartirODescargar(archivo) {
   if (navigator.canShare?.({ files: [archivo] })) {
     try { await navigator.share({ files: [archivo], title: archivo.name.replace(/\.pdf$/, '') }); return true; } catch (e) {
       if (e.name === 'AbortError') return true;

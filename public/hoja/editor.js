@@ -54,6 +54,12 @@ function tabDatos(ctx) {
     renglones(ctx, hoja, 'reglas', { 'aria-label': 'Reglas del día', style: 'min-height: 150px' }),
     titulo('Esta hoja de ruta'),
     el('div', { class: 'botones-hoja' },
+      el('button', { type: 'button', class: 'boton borde chico', onclick: async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try { const { bajarPdfHoja } = await import('./pdf.js'); await bajarPdfHoja({ evento: ctx.evento, hoja: ctx.hoja, catalogos: ctx.catalogos }, b); } catch (err) { aviso(err.message || 'No se pudo armar el PDF.'); }
+        b.disabled = false;
+      } }, 'Bajar PDF'),
       el('button', { type: 'button', class: 'boton borde chico', onclick: () => duplicar(ctx) }, 'Duplicar en otro evento'),
       ctx.estado.publicada ? el('button', { type: 'button', class: 'boton suave chico', onclick: () => despublicar(ctx) }, 'Despublicar') : null,
       el('button', { type: 'button', class: 'boton peligro chico', onclick: () => borrarHoja(ctx) }, 'Borrar hoja')));

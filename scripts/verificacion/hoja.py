@@ -1,7 +1,7 @@
 # Recorrida de la hoja de ruta. Necesita semilla.sh corriendo.
 # Partes: catálogos (Task 3), editor (Task 4), plano y luces (Task 5), equipo (Task 6), PDF (Task 7).
 # Uso: python3 scripts/verificacion/hoja.py [catalogos editor plano equipo pdf]
-import sys, json, urllib.request
+import sys, json, re, subprocess, urllib.request
 from playwright.sync_api import sync_playwright
 B = 'http://localhost:3998'
 D = '/home/claude/verif/'
@@ -188,6 +188,24 @@ def equipo(b):
     check('despublicada tampoco se ve sin señal', 'Ruta 9 km 8' not in eq.inner_text('body'))
     eq_ctx.set_offline(False)
     api(f'/eventos/{ev}/hoja/publicar', {}, 'POST')
+    eq_ctx.close()
+
+def pdf(b):
+    ev = asegurar_hoja()
+    api(f'/eventos/{ev}/hoja/publicar', {}, 'POST')
+    eq_ctx, eq = entrar_equipo(b, accept_downloads=True)
+    eq.goto(B + f'/#/evento/{ev}/hoja'); eq.wait_for_selector('.lectura-hoja')
+    with eq.expect_download(timeout=60000) as d: eq.click('button:has-text("Bajar PDF")')
+    dl = d.value
+    ruta = '/tmp/verif/hoja.pdf'; dl.save_as(ruta)
+    check('nombre del PDF', re.fullmatch(r'Hoja-de-ruta-[A-Za-z0-9-]+-\d\d-\d\d\.pdf', dl.suggested_filename) is not None)
+    info = subprocess.run(['pdfinfo', ruta], capture_output=True, text=True).stdout
+    paginas = int(re.search(r'Pages:\s+(\d+)', info).group(1))
+    check('A4 y al menos 4 páginas', 'A4' in info and paginas >= 4)
+    texto = subprocess.run(['pdftotext', '-layout', ruta, '-'], capture_output=True, text=True).stdout
+    check('el PDF tiene dirección, armado y address', all(x in texto for x in ('Ruta 9 km 8', 'Javier', '1.017')))
+    check('el PDF no tiene plata', '$' not in texto)
+    subprocess.run(['pdftoppm', '-r', '70', '-png', ruta, D + 'h9-pdf'], check=True)
     eq_ctx.close()
 
 def catalogos(b):
