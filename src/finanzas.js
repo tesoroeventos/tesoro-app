@@ -1,0 +1,109 @@
+// Cuentas de finanzas. Funciones puras sobre la base: reciben "hoy" para poder probarlas.
+// Un evento está en finanzas si está Confirmado y su fecha ya llegó. Los cancelados no cuentan en nada.
+const EN_FINANZAS = "e.estado = 'Confirmado' AND e.fecha <= @hoy";
+
+const socios = (db) => db.prepare('SELECT id, nombre FROM personas WHERE es_socio = 1 AND activo = 1 ORDER BY nombre COLLATE NOCASE').all();
+const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + (f(x) ?? 0), 0);
+
+export function cuentaEvento(db, eventoId) {
+  const e = db.prepare('SELECT id, fecha, tipo, lugar, cliente, estado, monto FROM eventos WHERE id = ?').get(eventoId);
+  if (!e) return null;
+  const personal = db.prepare(`SELECT p.id personaId, p.nombre, p.es_socio esSocio, a.monto, a.pagado_en pagadoEn
+    FROM asignaciones a JOIN personas p ON p.id = a.persona_id WHERE a.evento_id = ? ORDER BY p.nombre COLLATE NOCASE`).all(eventoId)
+    .map((p) => ({ ...p, esSocio: !!p.esSocio }));
+  const gastos = db.prepare(`SELECT g.id, g.persona_id personaId, p.nombre, g.concepto, g.monto, g.estado, g.pagado_en pagadoEn, g.foto_archivo IS NOT NULL tieneFoto
+    FROM gastos g LEFT JOIN personas p ON p.id = g.persona_id WHERE g.evento_id = ? ORDER BY g.id`).all(eventoId)
+    .map((g) => ({ ...g, tieneFoto: !!g.tieneFoto }));
+  const cobros = db.prepare('SELECT id, fecha, monto, nota FROM cobros WHERE evento_id = ? ORDER BY fecha, id').all(eventoId);
+  const totalPersonal = suma(personal.filter((p) => !p.esSocio), (p) => p.monto);
+  const aprobados = gastos.filter((g) => g.estado === 'Aprobado');
+  const totalGastos = suma(aprobados, (g) => g.monto);
+  const cobrado = suma(cobros, (c) => c.monto);
+  const ganancia = e.monto == null ? null : e.monto - totalPersonal - totalGastos;
+  let estadoCobro = 'Falta monto';
+  if (e.monto != null) estadoCobro = cobrado <= 0 ? 'No cobrado' : cobrado < e.monto ? 'Parcial' : 'Cobrado';
+  const lista = socios(db);
+  const porSocio = lista.map((s) => ({
+    personaId: s.id, nombre: s.nombre,
+    monto: ganancia == null ? null : Math.round(ganancia / lista.length) + suma(aprobados.filter((g) => g.personaId === s.id), (g) => g.monto),
+  }));
+  return {
+    eventoId: e.id, fecha: e.fecha, tipo: e.tipo, lugar: e.lugar, cliente: e.cliente, estado: e.estado, monto: e.monto,
+    cobrado, estadoCobro, cobros, personal, gastos, totalPersonal, totalGastos, ganancia, porSocio,
+    faltanMontos: personal.some((p) => !p.esSocio && p.monto == null),
+  };
+}
+
+export function eventosEnFinanzas(db, mes, hoy) {
+  return db.prepare(`SELECT e.id FROM eventos e WHERE ${EN_FINANZAS} AND substr(e.fecha, 1, 7) = @mes ORDER BY e.fecha, e.id`)
+    .all({ hoy, mes }).map((f) => cuentaEvento(db, f.id));
+}
+
+export function paraCargarPagos(db, hoy) {
+  const filas = db.prepare(`SELECT e.id eventoId, e.fecha, e.tipo, e.lugar, p.id personaId, p.nombre
+    FROM eventos e JOIN asignaciones a ON a.evento_id = e.id JOIN personas p ON p.id = a.persona_id
+    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND a.monto IS NULL ORDER BY e.fecha, e.id, p.nombre COLLATE NOCASE`).all({ hoy });
+  const porEvento = new Map();
+  for (const f of filas) {
+    if (!porEvento.has(f.eventoId)) porEvento.set(f.eventoId, { eventoId: f.eventoId, fecha: f.fecha, tipo: f.tipo, lugar: f.lugar, personas: [] });
+    porEvento.get(f.eventoId).personas.push({ personaId: f.personaId, nombre: f.nombre });
+  }
+  return [...porEvento.values()];
+}
+
+function itemsAdeudados(db, hoy, personaId = null) {
+  const filtro = personaId == null ? '' : 'AND p.id = @personaId';
+  const pagos = db.prepare(`SELECT 'pago' tipo, NULL id, p.id personaId, p.nombre, e.id eventoId, e.fecha, e.tipo evento, NULL concepto, a.monto
+    FROM asignaciones a JOIN eventos e ON e.id = a.evento_id JOIN personas p ON p.id = a.persona_id
+    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND a.monto > 0 AND a.pagado_en IS NULL ${filtro}`).all({ hoy, personaId });
+  const gastos = db.prepare(`SELECT 'gasto' tipo, g.id, p.id personaId, p.nombre, e.id eventoId, e.fecha, e.tipo evento, g.concepto, g.monto
+    FROM gastos g JOIN eventos e ON e.id = g.evento_id JOIN personas p ON p.id = g.persona_id
+    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND g.estado = 'Aprobado' AND g.pagado_en IS NULL ${filtro}`).all({ hoy, personaId });
+  return [...pagos, ...gastos].sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+export function deudas(db, hoy) {
+  const porPersona = new Map();
+  for (const it of itemsAdeudados(db, hoy)) {
+    if (!porPersona.has(it.personaId)) porPersona.set(it.personaId, { personaId: it.personaId, nombre: it.nombre, total: 0, items: [] });
+    const d = porPersona.get(it.personaId);
+    d.total += it.monto;
+    const { personaId, nombre, ...item } = it;
+    d.items.push(item);
+  }
+  return [...porPersona.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+export function pagarDeuda(db, personaId, hoy) {
+  return db.transaction(() => {
+    const items = itemsAdeudados(db, hoy, personaId);
+    const pagarAsig = db.prepare('UPDATE asignaciones SET pagado_en = ? WHERE evento_id = ? AND persona_id = ? AND pagado_en IS NULL');
+    const pagarGasto = db.prepare('UPDATE gastos SET pagado_en = ? WHERE id = ? AND pagado_en IS NULL');
+    for (const it of items) {
+      if (it.tipo === 'pago') pagarAsig.run(hoy, it.eventoId, personaId);
+      else pagarGasto.run(hoy, it.id);
+    }
+    return { total: suma(items, (i) => i.monto) };
+  })();
+}
+
+export function resumenMes(db, mes, hoy) {
+  const eventos = eventosEnFinanzas(db, mes, hoy);
+  const conMonto = eventos.filter((e) => e.monto != null);
+  const porSocio = new Map(socios(db).map((s) => [s.id, { personaId: s.id, nombre: s.nombre, monto: 0 }]));
+  for (const e of conMonto) for (const s of e.porSocio) if (porSocio.has(s.personaId)) porSocio.get(s.personaId).monto += s.monto;
+  const idsSocios = new Set(socios(db).map((s) => s.id));
+  const pendientePersonal = suma(eventos, (e) => suma(e.personal.filter((p) => !p.esSocio && !p.pagadoEn), (p) => p.monto)
+    + suma(e.gastos.filter((g) => g.estado === 'Aprobado' && !g.pagadoEn && g.personaId != null && !idsSocios.has(g.personaId)), (g) => g.monto));
+  return {
+    facturado: suma(conMonto, (e) => e.monto),
+    cobrado: suma(eventos, (e) => e.cobrado),
+    pendienteCobro: suma(conMonto, (e) => Math.max(e.monto - e.cobrado, 0)),
+    pendientePersonal,
+    ganancia: suma(conMonto, (e) => e.ganancia),
+    porSocio: [...porSocio.values()],
+    eventos: eventos.length,
+    eventosSinMonto: eventos.length - conMonto.length,
+    eventosConMontosSinCargar: eventos.filter((e) => e.faltanMontos).length,
+  };
+}

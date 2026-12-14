@@ -7,6 +7,7 @@ import { rutasEventos } from './rutas/eventos.js';
 import { rutasNovedades } from './rutas/novedades.js';
 import { avisarAsignados } from './avisos-novedades.js';
 import { rutasPresupuestos } from './rutas/presupuestos.js';
+import { rutasFinanzas } from './rutas/finanzas.js';
 
 export function createApp({ db, archivosDir, whatsapp, appUrl }) {
   const app = express();
@@ -22,6 +23,7 @@ export function createApp({ db, archivosDir, whatsapp, appUrl }) {
   app.use('/api', rutasPersonas());
   app.use('/api', rutasEventos());
   app.use('/api', rutasPresupuestos());
+  app.use('/api', rutasFinanzas());
   app.use('/api', rutasNovedades({
     alAsignar: (a, id, ids) => avisarAsignados(a.locals.db, a.locals.whatsapp, id, ids, { appUrl }),
   }));

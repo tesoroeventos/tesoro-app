@@ -89,3 +89,22 @@ CREATE TABLE IF NOT EXISTS presupuesto_servicios (
   descripcion TEXT NOT NULL,
   monto INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS cobros (
+  id INTEGER PRIMARY KEY,
+  evento_id INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+  fecha TEXT NOT NULL,
+  monto INTEGER NOT NULL,
+  nota TEXT,
+  creado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gastos (
+  id INTEGER PRIMARY KEY,
+  evento_id INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+  persona_id INTEGER REFERENCES personas(id),
+  concepto TEXT NOT NULL,
+  monto INTEGER NOT NULL,
+  foto_archivo TEXT,
+  estado TEXT NOT NULL CHECK (estado IN ('Pendiente', 'Aprobado', 'Rechazado')),
+  pagado_en TEXT,
+  creado TEXT NOT NULL
+);
