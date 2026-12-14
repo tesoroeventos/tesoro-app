@@ -269,6 +269,44 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .cat-vehiculo { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .cat-vehiculo .fila-campos { margin: 0; }
 
+/* Hoja de ruta: editor */
+.editor-hoja { padding-bottom: 96px; }
+.editor-hoja input, .editor-hoja select, .editor-hoja textarea { min-height: 44px; padding: 0 10px; border: 1px solid var(--linea); border-radius: 10px; background: var(--tablero); color: var(--tiza); font-size: 16px; width: 100%; min-width: 0; font-family: inherit; }
+.editor-hoja textarea { padding: 10px; min-height: 110px; line-height: 1.4; }
+.editor-hoja .campo { margin-top: 12px; }
+.editor-hoja .nota { margin: 2px 0 10px; }
+.cabeza-hoja { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 6px; }
+.cabeza-hoja h1 { font-size: 34px; }
+.guardado-estado { font-size: 13px; color: var(--niebla); text-align: right; }
+.guardado-estado[data-estado="sin-senal"], .guardado-estado[data-estado="error"], .guardado-estado[data-estado="conflicto"] { color: var(--pendiente); }
+.estado-hoja { display: inline-block; margin-top: 6px; font-size: 14px; padding: 4px 10px; border-radius: 999px; background: var(--tablero); color: var(--tentativo); }
+.estado-hoja[data-estado="publicada"] { color: var(--confirmado); }
+.estado-hoja[data-estado="cambios"] { color: var(--pendiente); }
+.pestanas-hoja { display: flex; gap: 6px; overflow-x: auto; margin: 16px -16px 4px; padding: 0 16px 4px; scrollbar-width: none; position: sticky; top: 0; background: var(--noche); z-index: 3; padding-top: 8px; }
+.pestanas-hoja button { flex-shrink: 0; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--linea); background: none; color: var(--tiza-2); font-size: 15px; font-family: inherit; }
+.pestanas-hoja button[aria-selected="true"] { background: var(--lima); color: var(--sobre-lima); border-color: var(--lima); font-weight: 600; }
+.falta { margin-top: 14px; background: #3A2E14; color: #F6D59A; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.falta ul { margin: 4px 0 0; padding-left: 18px; }
+.datos-fijos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; background: var(--tablero); border-radius: 12px; padding: 12px 14px; }
+.dato-fijo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dato-fijo span { font-size: 13px; color: var(--niebla); }
+.dato-fijo strong { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.botones-hoja { display: flex; flex-wrap: wrap; gap: 8px; }
+.crono-fila { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.crono-linea { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; }
+.crono-pie { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--tiza-2); }
+.editor-hoja .chk input { width: 20px; height: 20px; min-height: 0; accent-color: var(--lima); }
+.mini-botones { display: flex; gap: 4px; }
+.mini { min-width: 40px; min-height: 40px; border-radius: 8px; border: 1px solid var(--linea); background: none; color: var(--tiza-2); font-size: 16px; font-family: inherit; }
+.fila-quitar { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; margin-top: 8px; }
+.fila-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; margin-top: 8px; }
+.arman-vivo { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-persona { padding: 6px 12px; border-radius: 999px; background: var(--tablero); font-size: 15px; }
+.editor-hoja .boton.chico { margin-top: 10px; }
+.barra-hoja { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--noche); border-top: 1px solid var(--linea); z-index: 5; max-width: 720px; margin: 0 auto; }
+.barra-hoja .boton { min-height: 48px; }
+
 /* Documento del presupuesto (A4 a 794 px). Medidas fijas: no depende del tamaño de la pantalla. */
 .hoja { width: 794px; min-height: 1123px; background: #FFFFFF; color: #0F1A2E; font-family: var(--texto); display: flex; flex-direction: column; }
 .dp-cabeza { background: #0F1A2E; padding: 32px 56px 28px; display: flex; justify-content: space-between; align-items: center; }

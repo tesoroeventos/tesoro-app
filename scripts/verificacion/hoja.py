@@ -1,11 +1,12 @@
 # Recorrida de la hoja de ruta. Necesita semilla.sh corriendo.
 # Partes: catálogos (Task 3), editor (Task 4), plano y luces (Task 5), equipo (Task 6), PDF (Task 7).
 # Uso: python3 scripts/verificacion/hoja.py [catalogos editor plano equipo pdf]
-import sys
+import sys, json, urllib.request
 from playwright.sync_api import sync_playwright
 B = 'http://localhost:3998'
 D = '/home/claude/verif/'
 PARTES = sys.argv[1:] or ['catalogos', 'editor', 'plano', 'equipo', 'pdf']
+PARTES = [x for x in PARTES if x in globals() or True]
 errores, ok = [], True
 def check(nombre, cond):
     global ok
@@ -21,6 +22,78 @@ def socio(b, **extra):
     ctx, pg = pagina(b, **extra)
     pg.goto(B + '/#/socio'); pg.fill('input[name=usuario]', 'matias'); pg.fill('input[name=clave]', 'clave-matias'); pg.click('button:text-is("Entrar")')
     pg.wait_for_selector('.pestanas'); return ctx, pg
+
+def api(ruta, cuerpo=None, metodo=None):
+    tok = api.token if hasattr(api, 'token') else None
+    if tok is None:
+        r = urllib.request.Request(B + '/api/ingreso/admin', data=json.dumps({'usuario': 'matias', 'clave': 'clave-matias'}).encode(), headers={'Content-Type': 'application/json'})
+        api.token = tok = json.loads(urllib.request.urlopen(r).read())['token']
+    r = urllib.request.Request(B + '/api' + ruta, data=json.dumps(cuerpo).encode() if cuerpo is not None else None, method=metodo,
+                               headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok})
+    with urllib.request.urlopen(r) as res: return json.loads(res.read() or 'null')
+
+ESTADO = {}
+def evento_hoja():
+    if 'ev' not in ESTADO:
+        ps = {p['nombre']: p['id'] for p in api('/personas')}
+        ESTADO['ev'] = api('/eventos', {'fecha': '2027-02-20', 'estado': 'Confirmado', 'tipo': 'Corporativo Tecmaco', 'cliente': 'Tecmaco', 'lugar': 'Carpa de 20 m',
+            'servicio': 'Sonido, luces y pantalla', 'personal': [{'persona_id': ps['Nico']}, {'persona_id': ps['Augusto']}]})['id']
+    return ESTADO['ev']
+
+def esperar_guardado(pg):
+    pg.wait_for_function("document.querySelector('.guardado-estado')?.textContent === 'Guardado'", timeout=8000)
+
+def editor(b):
+    ev = evento_hoja()
+    ctx, pg = socio(b)
+    pg.goto(B + f'/#/evento/{ev}'); pg.wait_for_selector('h1')
+    pg.click('text=Armar hoja de ruta'); pg.wait_for_selector('.pestanas-hoja')
+    pg.fill('input[aria-label="Dirección"]', 'Ruta 9 km 80, Campana'); esperar_guardado(pg)
+    check('falta completar avisa el contacto', 'Contacto en el lugar' in pg.inner_text('.falta'))
+    pg.click('.pestanas-hoja button:text-is("Horarios")')
+    dia = pg.locator('select[aria-label="Día de Carga en depósito"]')
+    dia.select_option('-2')
+    check('la fecha del día se calcula', 'Jue 18/02' in dia.locator('option[value="-2"]').inner_text())
+    pg.fill('input[aria-label="Hora de Carga en depósito"]', '09:00')
+    pg.click('.pestanas-hoja button:text-is("Equipo")')
+    check('quiénes arman trae el personal del evento', 'Nico' in pg.inner_text('.arman-vivo') and 'Augusto' in pg.inner_text('.arman-vivo'))
+    pg.click('text=Agregar alguien de afuera'); pg.fill('input[aria-label="Nombre de afuera 1"]', 'Javier')
+    pg.fill('input[aria-label="Responsable"]', 'Nico'); esperar_guardado(pg)
+    pg.screenshot(path=D + 'h2-equipo.png', full_page=True)
+    pg.reload(); pg.wait_for_selector('.pestanas-hoja')
+    pg.click('.pestanas-hoja button:text-is("Equipo")')
+    check('lo cargado queda guardado', pg.input_value('input[aria-label="Responsable"]') == 'Nico' and pg.input_value('input[aria-label="Nombre de afuera 1"]') == 'Javier')
+    pg.click('.pestanas-hoja button:text-is("Horarios")')
+    check('el día y la hora quedan', pg.input_value('select[aria-label="Día de Carga en depósito"]') == '-2' and pg.input_value('input[aria-label="Hora de Carga en depósito"]') == '09:00')
+    pg.screenshot(path=D + 'h3-horarios.png', full_page=True)
+    pg.click('button:text-is("Publicar")'); pg.wait_for_selector('#aviso:has-text("Publicada")')
+    check('queda publicada', 'Publicada' in pg.inner_text('.estado-hoja'))
+
+    # Sin señal: lo cargado queda en el celular y se manda al volver
+    pg.click('.pestanas-hoja button:text-is("Datos")')
+    ctx.set_offline(True)
+    pg.fill('input[aria-label="Contacto en el lugar"]', 'Rosa 11 5555-0000')
+    pg.wait_for_function("document.querySelector('.guardado-estado')?.textContent.startsWith('Sin señal')", timeout=8000)
+    pg.close(); ctx.set_offline(False)
+    pg = ctx.new_page(); pg.on('pageerror', lambda e: errores.append(str(e)))
+    pg.goto(B + f'/#/evento/{ev}/hoja/editar'); pg.wait_for_selector('.pestanas-hoja'); esperar_guardado(pg)
+    check('lo cargado sin señal vuelve', pg.input_value('input[aria-label="Contacto en el lugar"]') == 'Rosa 11 5555-0000')
+    check('y llega al servidor', api(f'/eventos/{ev}/hoja')['borrador']['contacto'] == 'Rosa 11 5555-0000')
+    check('con cambios sin publicar', 'sin publicar' in pg.inner_text('.estado-hoja'))
+
+    # Dos socios a la vez
+    ctx2, otro = socio(b)
+    otro.goto(B + f'/#/evento/{ev}/hoja/editar'); otro.wait_for_selector('.pestanas-hoja')
+    otro.fill('input[aria-label="Dirección"]', 'Ruta 9 km 81'); esperar_guardado(otro)
+    pg.fill('input[aria-label="Contacto en el lugar"]', 'Rosa (encargada) 11 5555-0000')
+    pg.wait_for_selector('dialog:has-text("cambió mientras la editabas")')
+    pg.screenshot(path=D + 'h4-conflicto.png')
+    pg.click('dialog button:text-is("Quedarme con lo mío")'); esperar_guardado(pg)
+    h = api(f'/eventos/{ev}/hoja')['borrador']
+    check('conflicto resuelto con lo mío', h['contacto'] == 'Rosa (encargada) 11 5555-0000')
+    otro.reload(); otro.wait_for_selector('.pestanas-hoja')
+    check('el otro ve lo último', otro.input_value('input[aria-label="Contacto en el lugar"]') == 'Rosa (encargada) 11 5555-0000')
+    ctx2.close(); ctx.close()
 
 def catalogos(b):
     ctx, pg = socio(b)

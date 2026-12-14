@@ -6,6 +6,7 @@ import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } f
 import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda } from './finanzas.js';
 import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
+import { vistaEditorHoja } from './hoja/editor.js';
 import { vistaPresupuestos, vistaFormularioPresupuesto, vistaDocumentoPresupuesto, vistaAjustesPresupuestos } from './presupuestos.js';
 
 const raiz = document.getElementById('app');
@@ -224,6 +225,12 @@ async function vistaDetalle(id) {
       ev.tieneRider && esSocio() && ev.riderNombre ? el('p', { class: 'archivo' }, ev.riderNombre) : null,
       botonRider,
       !ev.tieneRider ? el('p', { class: 'archivo' }, 'Este evento todavía no tiene rider.') : null,
+      esSocio() ? (ev.hoja
+        ? el('a', { class: 'boton suave ancho', href: `#/evento/${ev.id}/hoja/editar` }, icono('lista'), 'Hoja de ruta')
+        : el('button', { class: 'boton borde ancho', onclick: async (e) => {
+          e.currentTarget.disabled = true;
+          try { await api(`/eventos/${ev.id}/hoja`, { metodo: 'POST' }); ir(`#/evento/${ev.id}/hoja/editar`); } catch (err) { aviso(err.message); }
+        } }, icono('lista'), 'Armar hoja de ruta')) : null,
       esSocio() && ev.estado !== 'Cancelado' ? el('a', { class: 'boton suave ancho', href: `#/finanzas/evento/${ev.id}` }, icono('plata'), 'Finanzas del evento') : null,
       esSocio() ? el('a', { class: 'boton borde ancho', href: `#/evento/${ev.id}/editar` }, 'Editar evento') : null),
     gastos,
@@ -313,7 +320,7 @@ async function vistaFormulario(id) {
   form.addEventListener('submit', guardar);
 
   const borrar = async () => {
-    if (!(await confirmar('Borrar evento', 'Se borra el evento con su personal y su rider. No se puede deshacer.', 'Borrar evento', true))) return;
+    if (!(await confirmar('Borrar evento', `Se borra el evento con su personal y su rider.${ev.hoja ? ' También se borra su hoja de ruta.' : ''} No se puede deshacer.`, 'Borrar evento', true))) return;
     try { await api(`/eventos/${id}`, { metodo: 'DELETE' }); aviso('Evento borrado'); ir('#/'); } catch (err) { error.textContent = err.message; }
   };
 
@@ -443,6 +450,7 @@ async function mostrar() {
     else if (!esSocio() && !sesion.personaId) { ir('#/nombre'); return; }
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
     else if (hash === '#/ajustes/catalogos' && esSocio()) vista = await vistaCatalogos();
+    else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja\/editar$/)) && esSocio()) vista = await vistaEditorHoja(Number(m[1]));
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);
     else if (hash === '#/finanzas' && esSocio()) { vista = await vistaFinanzas(); pestana = 'finanzas'; }
     else if (hash === '#/finanzas/pagos' && esSocio()) { vista = await vistaParaCargar(); pestana = 'finanzas'; }

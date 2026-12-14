@@ -57,7 +57,7 @@ export function aviso(texto, ms = 3200) {
   clearTimeout(avisoTimer); avisoTimer = setTimeout(() => { a.hidden = true; }, ms);
 }
 
-export class ErrorApi extends Error { constructor(msg, status) { super(msg); this.status = status; } }
+export class ErrorApi extends Error { constructor(msg, status, datos = null) { super(msg); this.status = status; this.datos = datos; } }
 
 export async function api(ruta, { metodo = 'GET', cuerpo, archivo } = {}) {
   const headers = {};
@@ -73,7 +73,7 @@ export async function api(ruta, { metodo = 'GET', cuerpo, archivo } = {}) {
   }
   if (!res.ok) {
     const datos = await res.json().catch(() => ({}));
-    throw new ErrorApi(datos.error || 'Algo falló, probá de nuevo', res.status);
+    throw new ErrorApi(datos.error || 'Algo falló, probá de nuevo', res.status, datos);
   }
   if (res.status === 204) return null;
   const tipo = res.headers.get('content-type') || '';
