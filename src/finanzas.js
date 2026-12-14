@@ -1,6 +1,12 @@
 // Cuentas de finanzas. Funciones puras sobre la base: reciben "hoy" para poder probarlas.
 // Un evento está en finanzas si está Confirmado y su fecha ya llegó. Los cancelados no cuentan en nada.
-const EN_FINANZAS = "e.estado = 'Confirmado' AND e.fecha <= @hoy";
+// Desde Ajustes se elige desde qué fecha cuenta (para no mezclar lo que se llevó en planillas).
+const EN_FINANZAS = "e.estado = 'Confirmado' AND e.fecha <= @hoy AND e.fecha >= @desde";
+
+export function leerFinanzasDesde(db) {
+  return db.prepare("SELECT valor FROM ajustes WHERE clave = 'finanzas_desde'").get()?.valor ?? null;
+}
+const desde = (db) => leerFinanzasDesde(db) ?? '0000-01-01';
 
 const socios = (db) => db.prepare('SELECT id, nombre FROM personas WHERE es_socio = 1 AND activo = 1 ORDER BY nombre COLLATE NOCASE').all();
 const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + (f(x) ?? 0), 0);
@@ -36,13 +42,13 @@ export function cuentaEvento(db, eventoId) {
 
 export function eventosEnFinanzas(db, mes, hoy) {
   return db.prepare(`SELECT e.id FROM eventos e WHERE ${EN_FINANZAS} AND substr(e.fecha, 1, 7) = @mes ORDER BY e.fecha, e.id`)
-    .all({ hoy, mes }).map((f) => cuentaEvento(db, f.id));
+    .all({ hoy, mes, desde: desde(db) }).map((f) => cuentaEvento(db, f.id));
 }
 
 export function paraCargarPagos(db, hoy) {
   const filas = db.prepare(`SELECT e.id eventoId, e.fecha, e.tipo, e.lugar, p.id personaId, p.nombre
     FROM eventos e JOIN asignaciones a ON a.evento_id = e.id JOIN personas p ON p.id = a.persona_id
-    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND a.monto IS NULL ORDER BY e.fecha, e.id, p.nombre COLLATE NOCASE`).all({ hoy });
+    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND a.monto IS NULL ORDER BY e.fecha, e.id, p.nombre COLLATE NOCASE`).all({ hoy, desde: desde(db) });
   const porEvento = new Map();
   for (const f of filas) {
     if (!porEvento.has(f.eventoId)) porEvento.set(f.eventoId, { eventoId: f.eventoId, fecha: f.fecha, tipo: f.tipo, lugar: f.lugar, personas: [] });
@@ -55,10 +61,10 @@ function itemsAdeudados(db, hoy, personaId = null) {
   const filtro = personaId == null ? '' : 'AND p.id = @personaId';
   const pagos = db.prepare(`SELECT 'pago' tipo, NULL id, p.id personaId, p.nombre, e.id eventoId, e.fecha, e.tipo evento, NULL concepto, a.monto
     FROM asignaciones a JOIN eventos e ON e.id = a.evento_id JOIN personas p ON p.id = a.persona_id
-    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND a.monto > 0 AND a.pagado_en IS NULL ${filtro}`).all({ hoy, personaId });
+    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND a.monto > 0 AND a.pagado_en IS NULL ${filtro}`).all({ hoy, personaId, desde: desde(db) });
   const gastos = db.prepare(`SELECT 'gasto' tipo, g.id, p.id personaId, p.nombre, e.id eventoId, e.fecha, e.tipo evento, g.concepto, g.monto
     FROM gastos g JOIN eventos e ON e.id = g.evento_id JOIN personas p ON p.id = g.persona_id
-    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND g.estado = 'Aprobado' AND g.pagado_en IS NULL ${filtro}`).all({ hoy, personaId });
+    WHERE ${EN_FINANZAS} AND p.es_socio = 0 AND g.estado = 'Aprobado' AND g.pagado_en IS NULL ${filtro}`).all({ hoy, personaId, desde: desde(db) });
   return [...pagos, ...gastos].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
 import { presupuestoDeEvento } from './presupuestos.js';
-import { cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
+import { leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
 
 const mesDe = (q) => (/^\d{4}-\d{2}$/.test(String(q ?? '')) ? q : hoyAR().slice(0, 7));
 const montoValido = (v) => v === null || (Number.isInteger(v) && v >= 0);
@@ -10,6 +10,15 @@ const montoValido = (v) => v === null || (Number.isInteger(v) && v >= 0);
 export function rutasFinanzas() {
   const r = Router();
   const db = (req) => req.app.locals.db;
+
+  r.get('/ajustes/finanzas', requiereAdmin, (req, res) => res.json({ desde: leerFinanzasDesde(db(req)) }));
+  r.put('/ajustes/finanzas', requiereAdmin, (req, res) => {
+    const v = req.body?.desde || null;
+    if (v != null && !esFechaValida(v)) return res.status(400).json({ error: 'La fecha no es válida' });
+    if (v == null) db(req).prepare("DELETE FROM ajustes WHERE clave = 'finanzas_desde'").run();
+    else db(req).prepare("INSERT INTO ajustes (clave, valor) VALUES ('finanzas_desde', ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor").run(v);
+    res.status(204).end();
+  });
 
   r.get('/finanzas/resumen', requiereAdmin, (req, res) => res.json(resumenMes(db(req), mesDe(req.query.mes), hoyAR())));
   r.get('/finanzas/eventos', requiereAdmin, (req, res) => res.json(eventosEnFinanzas(db(req), mesDe(req.query.mes), hoyAR())));

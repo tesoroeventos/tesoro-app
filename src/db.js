@@ -33,6 +33,12 @@ const MIGRACIONES = [
       DROP TABLE asignaciones;
       ALTER TABLE asignaciones_nueva RENAME TO asignaciones;`);
   },
+  // 2: una base que ya venía usándose arranca finanzas en 2027 (hasta fin de 2026 se lleva en las planillas).
+  (db) => {
+    if (db.prepare('SELECT 1 FROM eventos LIMIT 1').get()) {
+      db.prepare("INSERT OR IGNORE INTO ajustes (clave, valor) VALUES ('finanzas_desde', '2027-01-01')").run();
+    }
+  },
 ];
 
 function migrar(db) {

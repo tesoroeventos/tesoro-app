@@ -79,7 +79,8 @@ function pantallaSocio() {
 
 /* ---------- elegir nombre ---------- */
 async function pantallaNombre() {
-  const personas = await api('/personas');
+  // Los socios entran con su clave: no aparecen para elegir con el PIN del equipo.
+  const personas = (await api('/personas')).filter((p) => !p.es_socio);
   let elegido = sesion.personaId;
   const lista = el('div', { class: 'nombres' });
   const boton = el('button', { class: 'boton primario ancho', disabled: !elegido, onclick: () => {
@@ -387,7 +388,8 @@ function dialogoPersona(p, alGuardar) {
 }
 
 async function vistaAjustes() {
-  const personas = await api('/personas');
+  const [personas, fin] = await Promise.all([api('/personas'), api('/ajustes/finanzas')]);
+  const desde = el('input', { type: 'date', value: fin.desde ?? '', 'aria-label': 'Finanzas desde' });
   const recargar = () => mostrar();
   return el('section', {},
     el('a', { class: 'volver', href: '#/' }, icono('atras'), 'Agenda'),
@@ -396,6 +398,12 @@ async function vistaAjustes() {
       el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'PIN del equipo'),
         el('button', { class: 'boton borde chico', onclick: dialogoPin }, 'Cambiar PIN')),
       el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'Cuando lo cambian, todo el equipo tiene que poner el PIN nuevo.')),
+    el('div', { class: 'tarjeta', style: 'margin-top: 12px' },
+      el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Finanzas desde'),
+        el('span', { class: 'con-boton' }, desde, el('button', { class: 'boton borde chico', onclick: async () => {
+          try { await api('/ajustes/finanzas', { metodo: 'PUT', cuerpo: { desde: desde.value || null } }); aviso('Guardado'); } catch (e) { aviso(e.message); }
+        } }, 'Guardar'))),
+      el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'Los eventos de antes de esta fecha no entran en Finanzas (se llevaron en las planillas). Vacío: entran todos.')),
     el('a', { class: 'tarjeta', href: '#/presupuestos/ajustes', style: 'margin-top: 12px; text-decoration: none; color: var(--tiza)' },
       el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Presupuestos'),
       el('span', { style: 'font-size: 14px; color: var(--niebla)' }, 'Teléfonos, condiciones, lámina de pantalla y próximo número.')),

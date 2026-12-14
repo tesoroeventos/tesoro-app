@@ -144,11 +144,17 @@ export function rutasEventos() {
     if (!db.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
     const { error, datos, personal } = validar(db, req.body ?? {}, id);
     if (error) return res.status(400).json({ error });
+    const quedan = new Set(personal.map((p) => p.persona_id));
+    const pagado = db.prepare(`SELECT p.id, p.nombre FROM asignaciones a JOIN personas p ON p.id = a.persona_id
+      WHERE a.evento_id = ? AND a.pagado_en IS NOT NULL`).all(id).find((p) => !quedan.has(p.id));
+    if (pagado) return res.status(409).json({ error: `A ${pagado.nombre} ya se le pagó este evento: no se lo puede sacar` });
     const pr = presupuestoDeEvento(db, id);
     if (pr) datos.monto = pr.total; // el monto lo pone el presupuesto
     db.transaction(() => {
-      if (pr && datos.estado === 'Cancelado') {
-        db.prepare("UPDATE presupuestos SET estado = 'Cancelado', actualizado = ? WHERE id = ?").run(new Date().toISOString(), pr.id);
+      // Si se cancela uno se cancela el otro; si el evento vuelve, el presupuesto vuelve a Confirmado.
+      if (pr) {
+        const estadoPr = datos.estado === 'Cancelado' ? 'Cancelado' : 'Confirmado';
+        db.prepare('UPDATE presupuestos SET estado = ?, actualizado = ? WHERE id = ? AND estado != ?').run(estadoPr, new Date().toISOString(), pr.id, estadoPr);
       }
       db.prepare(`UPDATE eventos SET fecha = @fecha, estado = @estado, tipo = @tipo, cliente = @cliente, lugar = @lugar,
         servicio = @servicio, vehiculo = @vehiculo, observaciones = @observaciones, monto = @monto, actualizado = @ahora
@@ -162,7 +168,11 @@ export function rutasEventos() {
     const db = req.app.locals.db;
     const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
     if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
-    db.prepare('DELETE FROM eventos WHERE id = ?').run(Number(req.params.id));
+    const id = Number(req.params.id);
+    const conPlata = db.prepare(`SELECT EXISTS(SELECT 1 FROM presupuestos WHERE evento_id = @id) OR EXISTS(SELECT 1 FROM cobros WHERE evento_id = @id)
+      OR EXISTS(SELECT 1 FROM gastos WHERE evento_id = @id) OR EXISTS(SELECT 1 FROM asignaciones WHERE evento_id = @id AND pagado_en IS NOT NULL) x`).get({ id }).x;
+    if (conPlata) return res.status(409).json({ error: 'Este evento tiene presupuesto, cobros, gastos o pagos: cancelalo en vez de borrarlo' });
+    db.prepare('DELETE FROM eventos WHERE id = ?').run(id);
     borrarArchivoRider(req.app.locals.archivosDir, fila.rider_archivo);
     res.status(204).end();
   });

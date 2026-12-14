@@ -8,8 +8,10 @@ const leerGasto = (db, id) => db.prepare('SELECT g.*, p.nombre FROM gastos g LEF
 const esSocio = (req) => req.sesion.rol === 'admin';
 
 // El equipo dice quién es con ?persona_id= (PIN único: no se puede comprobar; los socios aprueban cada gasto).
+// Un teléfono del equipo nunca actúa a nombre de un socio: la plata de los socios no la ve el equipo.
+const personaEsSocio = (db, id) => !!db.prepare('SELECT es_socio FROM personas WHERE id = ?').get(id)?.es_socio;
 function duenioDelEquipo(req, g) {
-  return !esSocio(req) && g.persona_id != null && Number(req.query.persona_id) === g.persona_id;
+  return !esSocio(req) && g.persona_id != null && Number(req.query.persona_id) === g.persona_id && !personaEsSocio(req.app.locals.db, g.persona_id);
 }
 
 export function rutasGastos() {
@@ -22,7 +24,7 @@ export function rutasGastos() {
     const b = req.body ?? {};
     const personaId = b.persona_id == null || b.persona_id === '' ? null : Number(b.persona_id);
     if (!esSocio(req)) {
-      const asignado = personaId != null && db.prepare('SELECT 1 FROM asignaciones WHERE evento_id = ? AND persona_id = ?').get(ev.id, personaId);
+      const asignado = personaId != null && !personaEsSocio(db, personaId) && db.prepare('SELECT 1 FROM asignaciones WHERE evento_id = ? AND persona_id = ?').get(ev.id, personaId);
       if (!asignado) return res.status(403).json({ error: 'Ese evento no es tuyo' });
     } else if (personaId != null && !db.prepare('SELECT 1 FROM personas WHERE id = ?').get(personaId)) {
       return res.status(400).json({ error: 'Esa persona no existe' });
@@ -42,6 +44,7 @@ export function rutasGastos() {
     const base = 'SELECT g.*, p.nombre FROM gastos g LEFT JOIN personas p ON p.id = g.persona_id WHERE g.evento_id = ?';
     if (esSocio(req)) return res.json(db.prepare(`${base} ORDER BY g.id`).all(Number(req.params.id)).map(forma));
     if (!req.query.persona_id) return res.status(400).json({ error: 'Falta la persona' });
+    if (personaEsSocio(db, Number(req.query.persona_id))) return res.status(403).json({ error: 'Esos gastos no son tuyos' });
     res.json(db.prepare(`${base} AND g.persona_id = ? ORDER BY g.id`).all(Number(req.params.id), Number(req.query.persona_id)).map(forma));
   });
 
