@@ -51,23 +51,31 @@ function validar(db, body, idEvento) {
     const pid = Number(item?.persona_id);
     if (vistos.has(pid)) continue;
     vistos.add(pid);
-    const p = db.prepare('SELECT id, nombre, tarifa, activo, es_socio FROM personas WHERE id = ?').get(pid);
+    const p = db.prepare('SELECT id, nombre, activo, es_socio FROM personas WHERE id = ?').get(pid);
     if (!p) return { error: 'Una de las personas no existe' };
     if (!p.activo && !yaAsignados.has(p.id)) return { error: `${p.nombre} está dada de baja` };
-    let m = p.tarifa;
-    if (item.monto !== undefined && item.monto !== null && item.monto !== '') {
+    // undefined = no tocar lo que ya tenía; null = sin cargar.
+    let m;
+    if (item.monto === null || item.monto === '') m = null;
+    else if (item.monto !== undefined) {
       m = Number(item.monto);
       if (!Number.isInteger(m) || m < 0) return { error: `El monto de ${p.nombre} no es válido` };
     }
-    personal.push({ persona_id: p.id, monto: p.es_socio ? 0 : m });
+    personal.push({ persona_id: p.id, monto: p.es_socio ? null : m });
   }
   return { datos, personal };
 }
 
+// Reemplaza la lista de personas sin perder montos ni pagos de las que siguen.
 function guardarPersonal(db, eventoId, personal) {
+  const antes = new Map(db.prepare('SELECT persona_id, monto, pagado_en FROM asignaciones WHERE evento_id = ?').all(eventoId).map((a) => [a.persona_id, a]));
   db.prepare('DELETE FROM asignaciones WHERE evento_id = ?').run(eventoId);
-  const ins = db.prepare('INSERT INTO asignaciones (evento_id, persona_id, monto) VALUES (?, ?, ?)');
-  for (const p of personal) ins.run(eventoId, p.persona_id, p.monto);
+  const ins = db.prepare('INSERT INTO asignaciones (evento_id, persona_id, monto, pagado_en) VALUES (?, ?, ?, ?)');
+  for (const p of personal) {
+    const previo = antes.get(p.persona_id);
+    const monto = p.monto === undefined ? (previo?.monto ?? null) : p.monto;
+    ins.run(eventoId, p.persona_id, monto, previo?.pagado_en ?? null);
+  }
 }
 
 export function borrarArchivoRider(archivosDir, archivo) {

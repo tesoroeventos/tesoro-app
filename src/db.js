@@ -10,5 +10,38 @@ export function abrirDb(path) {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  migrar(db);
   return db;
+}
+
+// Cada migración lleva la base de la versión i a la i+1 (PRAGMA user_version).
+const MIGRACIONES = [
+  // 1: montos del personal sin tarifa. NULL = sin cargar; se agrega pagado_en.
+  (db) => {
+    const columnas = db.prepare('PRAGMA table_info(asignaciones)').all().map((c) => c.name);
+    if (columnas.includes('pagado_en')) return; // base nueva: el schema ya viene así
+    db.exec(`CREATE TABLE asignaciones_nueva (
+        evento_id INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+        persona_id INTEGER NOT NULL REFERENCES personas(id),
+        monto INTEGER,
+        pagado_en TEXT,
+        PRIMARY KEY (evento_id, persona_id));
+      INSERT INTO asignaciones_nueva (evento_id, persona_id, monto)
+        SELECT a.evento_id, a.persona_id,
+          CASE WHEN p.es_socio = 1 OR a.monto = 0 THEN NULL ELSE a.monto END
+        FROM asignaciones a JOIN personas p ON p.id = a.persona_id;
+      DROP TABLE asignaciones;
+      ALTER TABLE asignaciones_nueva RENAME TO asignaciones;`);
+  },
+];
+
+function migrar(db) {
+  let version = db.pragma('user_version', { simple: true });
+  while (version < MIGRACIONES.length) {
+    db.pragma('foreign_keys = OFF');
+    db.transaction(() => MIGRACIONES[version](db))();
+    db.pragma('foreign_keys = ON');
+    version += 1;
+    db.pragma(`user_version = ${version}`);
+  }
 }

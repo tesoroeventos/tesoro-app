@@ -43,7 +43,8 @@ CREATE INDEX IF NOT EXISTS eventos_fecha ON eventos (fecha);
 CREATE TABLE IF NOT EXISTS asignaciones (
   evento_id INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
   persona_id INTEGER NOT NULL REFERENCES personas(id),
-  monto INTEGER NOT NULL,
+  monto INTEGER,
+  pagado_en TEXT,
   PRIMARY KEY (evento_id, persona_id)
 );
 CREATE TABLE IF NOT EXISTS novedades (

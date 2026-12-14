@@ -40,12 +40,12 @@ test('eventos pasados no aparecen por defecto, sí con desde', async () => {
   assert.deepEqual(todos.body.map((e) => e.fecha), ['2020-03-01', '2099-03-01']);
 });
 
-test('admin ve monto del evento y monto por persona; sin monto toma la tarifa', async () => {
+test('admin ve monto del evento; asignar sin monto deja la persona sin cargar', async () => {
   const { app, tAd, idNico } = await preparar();
   const { body } = await request(app).post('/api/eventos').set(auth(tAd)).send(base({ personal: [{ persona_id: idNico }] })).expect(201);
   const ev = (await request(app).get(`/api/eventos/${body.id}`).set(auth(tAd)).expect(200)).body;
   assert.equal(ev.monto, 900000);
-  assert.equal(ev.personal[0].monto, 30000);
+  assert.equal(ev.personal[0].monto, null);
 });
 
 test('monto por persona editable en un evento puntual', async () => {
@@ -53,14 +53,14 @@ test('monto por persona editable en un evento puntual', async () => {
   const { body } = await request(app).post('/api/eventos').set(auth(tAd))
     .send(base({ personal: [{ persona_id: idNico, monto: 45000 }, { persona_id: idLean }] })).expect(201);
   const ev = (await request(app).get(`/api/eventos/${body.id}`).set(auth(tAd))).body;
-  assert.deepEqual(ev.personal.map((p) => [p.nombre, p.monto]), [['Lean', 30000], ['Nico', 45000]]);
+  assert.deepEqual(ev.personal.map((p) => [p.nombre, p.monto]), [['Lean', null], ['Nico', 45000]]);
 });
 
-test('socio asignado queda con monto 0', async () => {
+test('socio asignado queda con monto NULL', async () => {
   const { app, tAd, idMatias } = await preparar();
   const { body } = await request(app).post('/api/eventos').set(auth(tAd)).send(base({ personal: [{ persona_id: idMatias, monto: 20000 }] })).expect(201);
   const ev = (await request(app).get(`/api/eventos/${body.id}`).set(auth(tAd))).body;
-  assert.equal(ev.personal[0].monto, 0);
+  assert.equal(ev.personal[0].monto, null);
 });
 
 test('no se puede asignar una persona dada de baja', async () => {
@@ -114,4 +114,14 @@ test('equipo no puede crear, editar ni borrar eventos', async () => {
   await request(app).post('/api/eventos').set(auth(tEq)).send(base({ personal: [] })).expect(403);
   await request(app).put(`/api/eventos/${body.id}`).set(auth(tEq)).send(base({ personal: [] })).expect(403);
   await request(app).delete(`/api/eventos/${body.id}`).set(auth(tEq)).expect(403);
+});
+
+test('editar el evento en la agenda no borra montos ni pagos ya cargados', async () => {
+  const { app, tAd, idNico, idLean, db } = await preparar();
+  const { body } = await request(app).post('/api/eventos').set(auth(tAd)).send(base({ personal: [{ persona_id: idNico }] })).expect(201);
+  db.prepare("UPDATE asignaciones SET monto = 40000, pagado_en = '2027-01-18' WHERE evento_id = ? AND persona_id = ?").run(body.id, idNico);
+  await request(app).put(`/api/eventos/${body.id}`).set(auth(tAd)).send(base({ lugar: 'Otro', personal: [{ persona_id: idNico }, { persona_id: idLean }] })).expect(204);
+  const filas = db.prepare('SELECT persona_id, monto, pagado_en FROM asignaciones WHERE evento_id = ? ORDER BY persona_id').all(body.id);
+  assert.deepEqual(filas.find((f) => f.persona_id === idNico), { persona_id: idNico, monto: 40000, pagado_en: '2027-01-18' });
+  assert.equal(filas.find((f) => f.persona_id === idLean).monto, null);
 });
