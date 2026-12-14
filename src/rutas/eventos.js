@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import multer from 'multer';
 import { requiereEquipo, requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
+import { presupuestoDeEvento } from './presupuestos.js';
 
 export const ESTADOS = ['Confirmado', 'Pendiente', 'Tentativo', 'Cancelado'];
 const TEXTOS = ['cliente', 'lugar', 'servicio', 'vehiculo', 'observaciones'];
@@ -24,6 +25,8 @@ export function armarEvento(db, fila, admin) {
   if (admin) {
     ev.monto = fila.monto;
     ev.riderNombre = fila.rider_nombre;
+    const pr = presupuestoDeEvento(db, fila.id);
+    ev.presupuesto = pr ? { id: pr.id, numero: pr.numero } : null;
   }
   return ev;
 }
@@ -141,7 +144,12 @@ export function rutasEventos() {
     if (!db.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
     const { error, datos, personal } = validar(db, req.body ?? {}, id);
     if (error) return res.status(400).json({ error });
+    const pr = presupuestoDeEvento(db, id);
+    if (pr) datos.monto = pr.total; // el monto lo pone el presupuesto
     db.transaction(() => {
+      if (pr && datos.estado === 'Cancelado') {
+        db.prepare("UPDATE presupuestos SET estado = 'Cancelado', actualizado = ? WHERE id = ?").run(new Date().toISOString(), pr.id);
+      }
       db.prepare(`UPDATE eventos SET fecha = @fecha, estado = @estado, tipo = @tipo, cliente = @cliente, lugar = @lugar,
         servicio = @servicio, vehiculo = @vehiculo, observaciones = @observaciones, monto = @monto, actualizado = @ahora
         WHERE id = @id`).run({ ...datos, id, ahora: new Date().toISOString() });

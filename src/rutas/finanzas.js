@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
+import { presupuestoDeEvento } from './presupuestos.js';
 import { cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
 
 const mesDe = (q) => (/^\d{4}-\d{2}$/.test(String(q ?? '')) ? q : hoyAR().slice(0, 7));
@@ -19,7 +20,8 @@ export function rutasFinanzas() {
   r.get('/finanzas/eventos/:id', requiereAdmin, (req, res) => {
     const c = cuentaEvento(db(req), Number(req.params.id));
     if (!c) return res.status(404).json({ error: 'No existe ese evento' });
-    res.json(c);
+    const pr = presupuestoDeEvento(db(req), c.eventoId);
+    res.json({ ...c, presupuesto: pr ? { id: pr.id, numero: pr.numero } : null });
   });
 
   r.put('/finanzas/eventos/:id/montos', requiereAdmin, (req, res) => {
@@ -44,6 +46,7 @@ export function rutasFinanzas() {
     const d = db(req);
     const id = Number(req.params.id);
     if (!d.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
+    if (presupuestoDeEvento(d, id)) return res.status(409).json({ error: 'El monto lo pone el presupuesto' });
     const v = req.body?.monto === '' || req.body?.monto == null ? null : Number(req.body.monto);
     if (!montoValido(v)) return res.status(400).json({ error: 'El monto tiene que ser un número entero, sin centavos' });
     d.prepare('UPDATE eventos SET monto = ?, actualizado = ? WHERE id = ?').run(v, new Date().toISOString(), id);

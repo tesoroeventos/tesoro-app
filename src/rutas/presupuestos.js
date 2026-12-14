@@ -36,9 +36,18 @@ export function llevaLamina({ lamina, servicios }) {
 
 const serviciosDe = (db, id) => db.prepare('SELECT descripcion, monto FROM presupuesto_servicios WHERE presupuesto_id = ? ORDER BY orden').all(id);
 
-// Estado que se muestra al usuario.
+// Estado que se muestra: Señado y Cobrado salen de los cobros del evento enganchado.
 function estadoMostrado(db, p) {
-  return p.estado;
+  if (p.estado !== 'Confirmado' || !p.evento_id) return p.estado;
+  const cobrado = db.prepare('SELECT coalesce(sum(monto), 0) s FROM cobros WHERE evento_id = ?').get(p.evento_id).s;
+  if (cobrado <= 0) return 'Confirmado';
+  return cobrado >= totalPresupuesto(serviciosDe(db, p.id), p.descuento) ? 'Cobrado' : 'Señado';
+}
+
+// Presupuesto enganchado a un evento, con su total (o null).
+export function presupuestoDeEvento(db, eventoId) {
+  const p = db.prepare('SELECT id, numero, descuento FROM presupuestos WHERE evento_id = ?').get(eventoId);
+  return p ? { id: p.id, numero: p.numero, total: totalPresupuesto(serviciosDe(db, p.id), p.descuento) } : null;
 }
 
 export function armarPresupuesto(db, p, { completo = false } = {}) {
@@ -153,8 +162,54 @@ export function rutasPresupuestos() {
         fecha_emision = @fecha_emision, descuento = @descuento, lamina = @lamina, actualizado = @ahora WHERE id = @id`)
         .run({ ...datos, id: p.id, ahora: new Date().toISOString() });
       guardarServicios(db, p.id, servicios);
+      if (p.evento_id) {
+        db.prepare('UPDATE eventos SET monto = ?, actualizado = ? WHERE id = ?')
+          .run(totalPresupuesto(servicios, datos.descuento), new Date().toISOString(), p.evento_id);
+      }
     })();
     res.status(204).end();
+  });
+
+  r.post('/presupuestos/:id/confirmar', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const p = leer(req, res);
+    if (!p) return;
+    if (p.estado === 'Cancelado') return res.status(409).json({ error: 'El presupuesto está cancelado' });
+    const total = totalPresupuesto(serviciosDe(db, p.id), p.descuento);
+    const ahora = new Date().toISOString();
+    let eventoId = req.body?.evento_id == null || req.body.evento_id === '' ? null : Number(req.body.evento_id);
+    if (eventoId != null) {
+      if (!db.prepare('SELECT 1 FROM eventos WHERE id = ?').get(eventoId)) return res.status(404).json({ error: 'No existe ese evento' });
+      const otro = db.prepare('SELECT numero FROM presupuestos WHERE evento_id = ? AND id != ?').get(eventoId, p.id);
+      if (otro) return res.status(409).json({ error: `Ese evento ya tiene el presupuesto ${String(otro.numero).padStart(5, '0')}` });
+    } else if (p.evento_id) {
+      eventoId = p.evento_id;
+    } else if (!p.fecha_evento) {
+      return res.status(400).json({ error: 'El presupuesto no tiene fecha del evento' });
+    }
+    db.transaction(() => {
+      if (eventoId == null) {
+        const servicio = serviciosDe(db, p.id).map((s) => s.descripcion).join(', ') || null;
+        eventoId = Number(db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, monto, creado, actualizado)
+          VALUES (?, 'Confirmado', ?, ?, ?, ?, ?, ?, ?)`).run(p.fecha_evento, p.tipo, p.cliente, p.lugar, servicio, total, ahora, ahora).lastInsertRowid);
+      } else {
+        db.prepare("UPDATE eventos SET estado = 'Confirmado', monto = ?, actualizado = ? WHERE id = ?").run(total, ahora, eventoId);
+      }
+      db.prepare("UPDATE presupuestos SET estado = 'Confirmado', evento_id = ?, actualizado = ? WHERE id = ?").run(eventoId, ahora, p.id);
+    })();
+    res.json({ eventoId });
+  });
+
+  r.post('/presupuestos/:id/cancelar', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const p = leer(req, res);
+    if (!p) return;
+    const ahora = new Date().toISOString();
+    db.transaction(() => {
+      db.prepare("UPDATE presupuestos SET estado = 'Cancelado', actualizado = ? WHERE id = ?").run(ahora, p.id);
+      if (p.evento_id) db.prepare("UPDATE eventos SET estado = 'Cancelado', actualizado = ? WHERE id = ?").run(ahora, p.evento_id);
+    })();
+    res.json(armarPresupuesto(db, db.prepare('SELECT * FROM presupuestos WHERE id = ?').get(p.id)));
   });
 
   r.post('/presupuestos/:id/duplicar', requiereAdmin, (req, res) => {
