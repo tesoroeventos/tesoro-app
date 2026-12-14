@@ -67,3 +67,25 @@ CREATE TABLE IF NOT EXISTS novedad_asignados (
   persona_id INTEGER NOT NULL REFERENCES personas(id),
   PRIMARY KEY (novedad_id, persona_id)
 );
+CREATE TABLE IF NOT EXISTS presupuestos (
+  id INTEGER PRIMARY KEY,
+  numero INTEGER UNIQUE NOT NULL,
+  tipo TEXT NOT NULL,
+  cliente TEXT,
+  lugar TEXT,
+  fecha_evento TEXT,
+  fecha_emision TEXT NOT NULL,
+  descuento INTEGER NOT NULL DEFAULT 0,
+  estado TEXT NOT NULL DEFAULT 'Presupuestado' CHECK (estado IN ('Presupuestado', 'Confirmado', 'Cancelado')),
+  lamina TEXT NOT NULL DEFAULT 'auto' CHECK (lamina IN ('auto', 'si', 'no')),
+  evento_id INTEGER UNIQUE REFERENCES eventos(id) ON DELETE SET NULL,
+  creado TEXT NOT NULL,
+  actualizado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS presupuesto_servicios (
+  id INTEGER PRIMARY KEY,
+  presupuesto_id INTEGER NOT NULL REFERENCES presupuestos(id) ON DELETE CASCADE,
+  orden INTEGER NOT NULL,
+  descripcion TEXT NOT NULL,
+  monto INTEGER NOT NULL
+);

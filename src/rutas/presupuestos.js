@@ -1,0 +1,177 @@
+import { Router } from 'express';
+import { requiereAdmin } from '../auth.js';
+import { esFechaValida, hoyAR } from '../fechas.js';
+
+const AJUSTES_INICIALES = {
+  proximoNumero: 160, // la PWA anterior llegó al 00159
+  contacto: { matias: '', lucas: '', instagram: '' },
+  condiciones: { vigencia: '', reserva: '', cancelacion: '', formasPago: '' },
+  lamina: { titulo: 'Material para la pantalla LED', items: [] },
+};
+
+export function leerAjustesPresupuestos(db) {
+  const fila = db.prepare("SELECT valor FROM ajustes WHERE clave = 'presupuestos'").get();
+  const guardado = fila ? JSON.parse(fila.valor) : {};
+  return {
+    proximoNumero: guardado.proximoNumero ?? AJUSTES_INICIALES.proximoNumero,
+    contacto: { ...AJUSTES_INICIALES.contacto, ...guardado.contacto },
+    condiciones: { ...AJUSTES_INICIALES.condiciones, ...guardado.condiciones },
+    lamina: { ...AJUSTES_INICIALES.lamina, ...guardado.lamina },
+  };
+}
+
+function guardarAjustes(db, ajustes) {
+  db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('presupuestos', ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor")
+    .run(JSON.stringify(ajustes));
+}
+
+export const totalPresupuesto = (servicios, descuento = 0) => servicios.reduce((s, x) => s + x.monto, 0) - (descuento || 0);
+
+const sinTildes = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export function llevaLamina({ lamina, servicios }) {
+  if (lamina === 'si') return true;
+  if (lamina === 'no') return false;
+  return servicios.some((s) => sinTildes(s.descripcion).includes('pantalla'));
+}
+
+const serviciosDe = (db, id) => db.prepare('SELECT descripcion, monto FROM presupuesto_servicios WHERE presupuesto_id = ? ORDER BY orden').all(id);
+
+// Estado que se muestra al usuario.
+function estadoMostrado(db, p) {
+  return p.estado;
+}
+
+export function armarPresupuesto(db, p, { completo = false } = {}) {
+  const servicios = serviciosDe(db, p.id);
+  const base = {
+    id: p.id, numero: p.numero, tipo: p.tipo, cliente: p.cliente, lugar: p.lugar,
+    fechaEvento: p.fecha_evento, fechaEmision: p.fecha_emision, descuento: p.descuento,
+    total: totalPresupuesto(servicios, p.descuento), estado: estadoMostrado(db, p), eventoId: p.evento_id,
+  };
+  if (!completo) return base;
+  return { ...base, lamina: p.lamina, servicios, llevaLamina: llevaLamina({ lamina: p.lamina, servicios }), ajustes: leerAjustesPresupuestos(db) };
+}
+
+function validar(body) {
+  const tipo = String(body.tipo ?? '').trim();
+  if (!tipo) return { error: 'Falta el tipo de evento' };
+  const texto = (v) => (v == null ? null : String(v).trim() || null);
+  const fechaEvento = body.fecha_evento || null;
+  if (fechaEvento && !esFechaValida(fechaEvento)) return { error: 'La fecha del evento no es válida' };
+  const fechaEmision = body.fecha_emision || hoyAR();
+  if (!esFechaValida(fechaEmision)) return { error: 'La fecha de emisión no es válida' };
+  const descuento = body.descuento == null || body.descuento === '' ? 0 : Number(body.descuento);
+  if (!Number.isInteger(descuento) || descuento < 0) return { error: 'El descuento tiene que ser un número entero, sin centavos' };
+  const servicios = [];
+  for (const s of Array.isArray(body.servicios) ? body.servicios : []) {
+    const descripcion = String(s?.descripcion ?? '').trim();
+    const monto = Number(s?.monto);
+    if (!descripcion) return { error: 'Cada servicio necesita una descripción' };
+    if (!Number.isInteger(monto) || monto < 0) return { error: `El monto de "${descripcion}" no es válido` };
+    servicios.push({ descripcion, monto });
+  }
+  const lamina = ['auto', 'si', 'no'].includes(body.lamina) ? body.lamina : 'auto';
+  return { datos: { tipo, cliente: texto(body.cliente), lugar: texto(body.lugar), fecha_evento: fechaEvento, fecha_emision: fechaEmision, descuento, lamina }, servicios };
+}
+
+function guardarServicios(db, id, servicios) {
+  db.prepare('DELETE FROM presupuesto_servicios WHERE presupuesto_id = ?').run(id);
+  const ins = db.prepare('INSERT INTO presupuesto_servicios (presupuesto_id, orden, descripcion, monto) VALUES (?, ?, ?, ?)');
+  servicios.forEach((s, i) => ins.run(id, i, s.descripcion, s.monto));
+}
+
+export function crearPresupuesto(db, datos, servicios) {
+  return db.transaction(() => {
+    const aj = leerAjustesPresupuestos(db);
+    const usado = db.prepare('SELECT max(numero) m FROM presupuestos').get().m ?? 0;
+    const numero = Math.max(aj.proximoNumero, usado + 1);
+    const ahora = new Date().toISOString();
+    const info = db.prepare(`INSERT INTO presupuestos (numero, tipo, cliente, lugar, fecha_evento, fecha_emision, descuento, lamina, creado, actualizado)
+      VALUES (@numero, @tipo, @cliente, @lugar, @fecha_evento, @fecha_emision, @descuento, @lamina, @ahora, @ahora)`).run({ ...datos, numero, ahora });
+    const id = Number(info.lastInsertRowid);
+    guardarServicios(db, id, servicios);
+    guardarAjustes(db, { ...aj, proximoNumero: numero + 1 });
+    return { id, numero };
+  })();
+}
+
+export function rutasPresupuestos() {
+  const r = Router();
+  const leer = (req, res) => {
+    const p = req.app.locals.db.prepare('SELECT * FROM presupuestos WHERE id = ?').get(Number(req.params.id));
+    if (!p) res.status(404).json({ error: 'No existe ese presupuesto' });
+    return p;
+  };
+
+  r.get('/ajustes/presupuestos', requiereAdmin, (req, res) => res.json(leerAjustesPresupuestos(req.app.locals.db)));
+
+  r.put('/ajustes/presupuestos', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const actual = leerAjustesPresupuestos(db);
+    const b = req.body ?? {};
+    if (b.proximoNumero !== undefined && (!Number.isInteger(Number(b.proximoNumero)) || Number(b.proximoNumero) < 1)) {
+      return res.status(400).json({ error: 'El próximo número tiene que ser un entero mayor que 0' });
+    }
+    const limpio = (o, campos) => Object.fromEntries(campos.map((c) => [c, String(o?.[c] ?? '').trim()]));
+    guardarAjustes(db, {
+      proximoNumero: b.proximoNumero !== undefined ? Number(b.proximoNumero) : actual.proximoNumero,
+      contacto: b.contacto ? limpio(b.contacto, ['matias', 'lucas', 'instagram']) : actual.contacto,
+      condiciones: b.condiciones ? limpio(b.condiciones, ['vigencia', 'reserva', 'cancelacion', 'formasPago']) : actual.condiciones,
+      lamina: b.lamina ? { titulo: String(b.lamina.titulo ?? '').trim(), items: (Array.isArray(b.lamina.items) ? b.lamina.items : []).map((i) => String(i).trim()).filter(Boolean) } : actual.lamina,
+    });
+    res.status(204).end();
+  });
+
+  r.get('/presupuestos', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const q = String(req.query.q ?? '').trim();
+    const filas = q
+      ? db.prepare(`SELECT * FROM presupuestos WHERE cliente LIKE @l OR tipo LIKE @l OR printf('%05d', numero) LIKE @l ORDER BY numero DESC`).all({ l: `%${q}%` })
+      : db.prepare('SELECT * FROM presupuestos ORDER BY numero DESC').all();
+    res.json(filas.map((p) => armarPresupuesto(db, p)));
+  });
+
+  r.get('/presupuestos/:id', requiereAdmin, (req, res) => {
+    const p = leer(req, res);
+    if (p) res.json(armarPresupuesto(req.app.locals.db, p, { completo: true }));
+  });
+
+  r.post('/presupuestos', requiereAdmin, (req, res) => {
+    const { error, datos, servicios } = validar(req.body ?? {});
+    if (error) return res.status(400).json({ error });
+    res.status(201).json(crearPresupuesto(req.app.locals.db, datos, servicios));
+  });
+
+  r.put('/presupuestos/:id', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const p = leer(req, res);
+    if (!p) return;
+    const { error, datos, servicios } = validar(req.body ?? {});
+    if (error) return res.status(400).json({ error });
+    db.transaction(() => {
+      db.prepare(`UPDATE presupuestos SET tipo = @tipo, cliente = @cliente, lugar = @lugar, fecha_evento = @fecha_evento,
+        fecha_emision = @fecha_emision, descuento = @descuento, lamina = @lamina, actualizado = @ahora WHERE id = @id`)
+        .run({ ...datos, id: p.id, ahora: new Date().toISOString() });
+      guardarServicios(db, p.id, servicios);
+    })();
+    res.status(204).end();
+  });
+
+  r.post('/presupuestos/:id/duplicar', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const p = leer(req, res);
+    if (!p) return;
+    const { tipo, cliente, lugar, fecha_evento, descuento, lamina } = p;
+    res.status(201).json(crearPresupuesto(db, { tipo, cliente, lugar, fecha_evento, fecha_emision: hoyAR(), descuento, lamina }, serviciosDe(db, p.id)));
+  });
+
+  r.delete('/presupuestos/:id', requiereAdmin, (req, res) => {
+    const p = leer(req, res);
+    if (!p) return;
+    if (p.estado === 'Confirmado') return res.status(409).json({ error: 'Un presupuesto confirmado no se borra: cancelalo' });
+    req.app.locals.db.prepare('DELETE FROM presupuestos WHERE id = ?').run(p.id);
+    res.status(204).end();
+  });
+
+  return r;
+}
