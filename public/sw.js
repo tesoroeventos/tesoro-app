@@ -1,5 +1,5 @@
-const CACHE = 'tesoro-v7';
-const SHELL = ['./', 'index.html', 'estilos.css', 'app.js', 'base.js', 'fechas-app.js', 'novedades.js', 'montos.js', 'manifest.webmanifest', 'iconos/logo.png', 'iconos/icono-192.png',
+const CACHE = 'tesoro-v8';
+const SHELL = ['./', 'index.html', 'estilos.css', 'app.js', 'base.js', 'fechas-app.js', 'novedades.js', 'presupuestos.js', 'documento-presupuesto.js', 'montos.js', 'manifest.webmanifest', 'iconos/logo.png', 'iconos/icono-192.png',
   'fuentes/barlow-latin-400-normal.woff2', 'fuentes/barlow-latin-500-normal.woff2', 'fuentes/barlow-latin-600-normal.woff2', 'fuentes/barlow-condensed-latin-600-normal.woff2', 'fuentes/barlow-condensed-latin-700-normal.woff2', 'fuentes/permanent-marker-latin-400-normal.woff2'];
 
 self.addEventListener('install', (e) => {

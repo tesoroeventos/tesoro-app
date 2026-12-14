@@ -173,6 +173,99 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .estado.nov-Cerrada { color: var(--niebla); }
 .foto-nov { width: 100%; border-radius: 12px; display: block; }
 
+/* Presupuestos: lista, formulario y documento */
+.buscar { width: 100%; min-height: 46px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--tablero); color: var(--tiza); font-size: 16px; margin: 6px 0 4px; }
+.presu { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; column-gap: 10px; align-items: start; padding: 12px 0 14px; border-bottom: 1px solid var(--linea-suave); text-decoration: none; color: var(--tiza); }
+.presu .num { font-family: var(--titulo); font-weight: 600; font-size: 19px; color: var(--niebla); padding-top: 2px; font-variant-numeric: tabular-nums; }
+.presu .medio { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.presu .derecha { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.presu .tipo { font-size: 21px; overflow-wrap: anywhere; }
+.presu .sub { font-size: 15px; color: var(--tiza-2); }
+.presu.Cancelado .tipo { text-decoration: line-through; color: var(--niebla); }
+.estado.pre-Presupuestado { color: var(--tentativo); }
+.estado.pre-Confirmado { color: var(--confirmado); }
+.estado.pre-Señado { color: var(--pendiente); }
+.estado.pre-Cobrado { color: #7FD38A; }
+.estado.pre-Cancelado { color: var(--cancelado); }
+.servicio-fila { display: grid; grid-template-columns: minmax(0, 1fr) 104px 40px; gap: 8px; align-items: center; }
+.servicio-fila input { min-height: 46px; padding: 0 10px; border: 1px solid var(--linea); border-radius: 10px; background: var(--tablero); color: var(--tiza); font-size: 16px; width: 100%; min-width: 0; }
+.servicio-fila input.plata { text-align: right; }
+.total-vivo { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px; border-radius: 14px; background: var(--tablero); }
+.total-vivo span:first-child { font-size: 16px; color: var(--niebla); }
+.total-vivo strong { font-family: var(--titulo); font-weight: 700; font-size: 30px; color: var(--lima); }
+.advertencia { background: #3A2E14; color: #F6D59A; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; margin: 0; }
+.advertencia a { color: inherit; }
+.botonera { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 6px; }
+.botonera .ancho-total { grid-column: 1 / -1; }
+.vista-hojas { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.vista-hoja { overflow: hidden; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+.vista-hoja > .hoja { transform-origin: 0 0; }
+.opcion-evento { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--linea); cursor: pointer; }
+.opcion-evento input { width: 20px; height: 20px; accent-color: var(--lima); flex-shrink: 0; }
+.opcion-evento small { display: block; color: var(--niebla); font-size: 14px; }
+.opciones-evento { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; margin: 10px 0; }
+.doc-fuera { position: fixed; left: -10000px; top: 0; }
+
+/* Documento del presupuesto (A4 a 794 px). Medidas fijas: no depende del tamaño de la pantalla. */
+.hoja { width: 794px; min-height: 1123px; background: #FFFFFF; color: #0F1A2E; font-family: var(--texto); display: flex; flex-direction: column; }
+.dp-cabeza { background: #0F1A2E; padding: 32px 56px 28px; display: flex; justify-content: space-between; align-items: center; }
+.dp-logo { width: 200px; height: auto; display: block; }
+.dp-numero { display: flex; flex-direction: column; align-items: flex-end; }
+.dp-palabra { font-family: var(--titulo); font-weight: 600; font-size: 24px; color: #C9D1DE; line-height: 1; }
+.dp-cifra { font-family: var(--titulo); font-weight: 700; font-size: 64px; color: #C3D118; line-height: 1; margin-top: 4px; letter-spacing: 1px; }
+.dp-emision { font-size: 15px; color: #9AA6BD; margin-top: 6px; }
+.dp-cuerpo { padding: 28px 56px 26px; display: flex; flex-direction: column; flex-grow: 1; }
+.dp-cinta { display: inline-block; padding: 7px 22px 6px; font-family: var(--fibron); font-size: 22px; line-height: 1.2; color: #151515; background: #E7E3D6; transform: rotate(-1.4deg); }
+.dp-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 32px; margin-top: 20px; }
+.dp-dato { display: flex; flex-direction: column; gap: 3px; }
+.dp-etiqueta { font-size: 14px; color: #5B6680; }
+.dp-valor { font-size: 21px; font-weight: 600; line-height: 1.25; }
+.dp-titulo { font-family: var(--titulo); font-weight: 700; font-size: 28px; margin: 28px 0 6px; color: #0F1A2E; }
+.dp-servicios { border-top: 2px solid #0F1A2E; }
+.dp-servicio { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 11px 0; border-bottom: 1px solid #D9DEE8; font-size: 18px; line-height: 1.35; }
+.dp-plata { font-family: var(--titulo); font-weight: 600; font-size: 23px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dp-sub { color: #3B4660; font-size: 16px; padding: 7px 0; }
+.dp-sub .dp-plata { font-size: 20px; }
+.dp-total { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding: 14px 24px; background: #0F1A2E; color: #FFFFFF; border-radius: 10px; font-family: var(--titulo); font-weight: 600; font-size: 26px; }
+.dp-total-plata { font-weight: 700; font-size: 44px; color: #C3D118; line-height: 1; }
+.dp-condiciones { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px 20px; margin: 4px 0 0; font-size: 15px; line-height: 1.45; }
+.dp-condiciones dt { font-weight: 600; }
+.dp-condiciones dd { margin: 0; color: #2B3550; white-space: pre-line; }
+.dp-pie, .dl-pie { background: #0F1A2E; color: #E9EDF2; padding: 22px 56px 26px; margin-top: auto; }
+.dp-pie-titulo { font-family: var(--titulo); font-weight: 600; font-size: 18px; color: #9AA6BD; }
+.dp-contactos { display: flex; gap: 48px; margin-top: 8px; }
+.dp-contacto { display: flex; flex-direction: column; }
+.dp-quien { font-size: 14px; color: #C3D118; font-weight: 600; }
+.dp-tel { font-size: 19px; font-weight: 600; }
+
+/* Lámina de la pantalla LED */
+.dl-hoja { background: #0F1A2E; color: #E9EDF2; }
+.dl-cabeza { display: flex; justify-content: space-between; align-items: center; padding: 36px 56px 0; }
+.dl-logo { width: 150px; height: auto; display: block; }
+.dl-ref { font-family: var(--titulo); font-weight: 600; font-size: 20px; color: #9AA6BD; }
+.dl-titulo { font-family: var(--titulo); font-weight: 700; font-size: 54px; line-height: 1.02; margin: 30px 56px 0; color: #FFFFFF; max-width: 620px; }
+.dl-escena { margin: 30px auto 0; width: 520px; }
+.dl-pantalla { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 3px; background: #2B3A5A; border-radius: 4px; }
+.dl-modulo { height: 64px; background: #18253F; border: 1px solid #22304D; }
+.dl-modulo:nth-child(3n) { background: #1B2A47; }
+.dl-play { position: absolute; left: 50%; top: 50%; margin: -26px 0 0 -16px; width: 0; height: 0; border-top: 26px solid transparent; border-bottom: 26px solid transparent; border-left: 42px solid #C3D118; }
+.dl-patas { display: flex; justify-content: space-between; padding: 0 70px; }
+.dl-patas span { width: 10px; height: 46px; background: #2B3A5A; }
+.dl-items { margin: 34px 56px 30px; display: flex; flex-direction: column; }
+.dl-item { display: flex; gap: 16px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid #2B3A5A; }
+.dl-marca { width: 12px; height: 12px; background: #C3D118; margin-top: 7px; flex-shrink: 0; }
+.dl-clave { display: block; font-family: var(--titulo); font-weight: 600; font-size: 19px; color: #C3D118; }
+.dl-valor { display: block; font-size: 19px; line-height: 1.4; }
+.dl-pie { background: #0A1322; }
+/* Si no entra en la hoja, se aprieta antes de achicarla */
+.hoja.compacta .dp-titulo { margin: 18px 0 4px; font-size: 24px; }
+.hoja.compacta .dp-servicio { padding: 7px 0; font-size: 16px; }
+.hoja.compacta .dp-plata { font-size: 20px; }
+.hoja.compacta .dp-condiciones { font-size: 13.5px; gap: 6px 18px; }
+.hoja.compacta .dp-datos { margin-top: 14px; }
+.hoja.compacta .dl-items { margin-top: 20px; }
+.hoja.compacta .dl-item { padding: 9px 0; }
+
 /* PC: agenda y detalle lado a lado */
 #app.ancho .flotante { right: 24px; }
 @media (min-width: 900px) {

@@ -3,6 +3,7 @@ import { leerMonto, pesos } from './montos.js';
 import { etiquetaDia, hoyTexto } from './fechas-app.js';
 import { guardado, sesion, esSocio, el, icono, aviso, ErrorApi, api, ir, abrirDialogo, cerrarDialogo, confirmar } from './base.js';
 import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } from './novedades.js';
+import { vistaPresupuestos, vistaFormularioPresupuesto, vistaDocumentoPresupuesto, vistaAjustesPresupuestos } from './presupuestos.js';
 
 const raiz = document.getElementById('app');
 
@@ -394,6 +395,9 @@ async function vistaAjustes() {
       el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'PIN del equipo'),
         el('button', { class: 'boton borde chico', onclick: dialogoPin }, 'Cambiar PIN')),
       el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'Cuando lo cambian, todo el equipo tiene que poner el PIN nuevo.')),
+    el('a', { class: 'tarjeta', href: '#/presupuestos/ajustes', style: 'margin-top: 12px; text-decoration: none; color: var(--tiza)' },
+      el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Presupuestos'),
+      el('span', { style: 'font-size: 14px; color: var(--niebla)' }, 'Teléfonos, condiciones, lámina de pantalla y próximo número.')),
     el('div', { class: 'barra', style: 'margin: 26px 0 6px' }, el('h2', { style: 'font-size: 24px' }, 'Personas'),
       el('button', { class: 'boton primario chico', onclick: () => dialogoPersona(null, recargar) }, 'Agregar persona')),
     personas.length ? personas.map((p) => el('button', { class: `persona${p.activo ? '' : ' baja'}`, onclick: () => dialogoPersona(p, recargar) },
@@ -426,6 +430,11 @@ async function mostrar() {
     else if (!esSocio() && !sesion.personaId) { ir('#/nombre'); return; }
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);
+    else if (hash === '#/presupuestos' && esSocio()) { vista = await vistaPresupuestos(); pestana = 'presupuestos'; }
+    else if (hash === '#/presupuestos/ajustes' && esSocio()) vista = await vistaAjustesPresupuestos();
+    else if (hash === '#/presupuesto/nuevo' && esSocio()) vista = await vistaFormularioPresupuesto(null);
+    else if ((m = hash.match(/^#\/presupuesto\/(\d+)\/editar$/)) && esSocio()) vista = await vistaFormularioPresupuesto(Number(m[1]));
+    else if ((m = hash.match(/^#\/presupuesto\/(\d+)$/)) && esSocio()) { vista = await vistaDocumentoPresupuesto(Number(m[1])); pestana = 'presupuestos'; }
     else if (hash === '#/novedades') { vista = await vistaNovedades(); pestana = 'novedades'; }
     else if (hash === '#/novedad/nueva' && esSocio()) vista = await vistaFormularioNovedad(null);
     else if ((m = hash.match(/^#\/novedad\/(\d+)\/editar$/)) && esSocio()) vista = await vistaFormularioNovedad(Number(m[1]));
@@ -444,13 +453,13 @@ async function mostrar() {
       raiz.classList.add('con-pestanas');
       let barra = barraPestanas(pestana, null);
       raiz.replaceChildren(vista, barra);
-      // El número de la pestaña llega aparte: la pantalla no espera esta consulta.
-      api('/novedades').then((novedades) => {
+      // Los números de las pestañas llegan aparte: la pantalla no espera estas consultas.
+      Promise.allSettled([api('/novedades'), esSocio() ? api('/finanzas/gastos-pendientes') : null]).then(([nov, fin]) => {
         if (miTurno !== turno) return;
-        const nueva = barraPestanas(pestana, novedades);
+        const nueva = barraPestanas(pestana, { novedades: nov.value ?? null, finanzas: fin.value ?? null });
         barra.replaceWith(nueva);
         barra = nueva;
-      }).catch(() => {});
+      });
     } else raiz.replaceChildren(vista);
     window.scrollTo(0, 0);
   } catch (e) {
