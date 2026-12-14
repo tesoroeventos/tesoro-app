@@ -493,7 +493,7 @@ async function vistaAjustes() {
       el('button', { class: 'boton primario chico', onclick: () => dialogoPersona(null, recargar) }, 'Agregar persona')),
     personas.length ? personas.map((p) => el('button', { class: `persona${p.activo ? '' : ' baja'}`, onclick: () => dialogoPersona(p, recargar) },
       el('span', {}, el('span', { class: 'nom' }, p.nombre),
-        el('span', { class: 'sub' }, !p.activo ? 'No aparece para asignar' : p.es_socio ? 'Cobra por el 50/50' : `Tarifa ${pesos(p.tarifa)}${p.telefono ? '' : ', sin WhatsApp'}`)),
+        el('span', { class: 'sub' }, !p.activo ? 'No aparece para asignar' : `${p.es_socio ? 'Cobra por el 50/50' : `Tarifa ${pesos(p.tarifa)}`}${p.telefono ? '' : ', sin WhatsApp'}`)),
       !p.activo ? el('span', { class: 'etiqueta baja' }, 'De baja') : p.es_socio ? el('span', { class: 'etiqueta socio' }, 'Socio') : null))
       : el('p', { class: 'vacio' }, 'Todavía no hay nadie. Agregá a las personas del equipo para poder asignarlas.'),
   );
