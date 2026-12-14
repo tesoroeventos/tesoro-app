@@ -326,6 +326,36 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .peligro-texto { color: var(--cancelado); padding: 0 10px; }
 .editor-hoja .mini { padding: 0 10px; }
 
+/* Hoja de ruta: lista y vista de lectura */
+.grupo-lista { margin-top: 12px; }
+.grupo-lista h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--niebla); }
+.fila-equipo { display: grid; grid-template-columns: minmax(0, 1fr) 72px 44px; gap: 8px; margin-top: 6px; }
+.renglon-libre { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+.renglon-libre .boton { grid-column: 1 / -1; }
+.sub-luces { display: block; margin-top: 6px; font-size: 15px; }
+.fila-lectura { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--linea-suave); font-size: 16px; }
+.fila-lectura > span:first-child { color: var(--niebla); flex-shrink: 0; max-width: 45%; }
+.fila-lectura > :last-child { text-align: right; overflow-wrap: anywhere; }
+.lectura-hoja { padding-bottom: 40px; }
+.lectura-hoja h1 { margin-top: 8px; }
+.lectura-hoja .advertencia { margin-top: 12px; }
+.seccion-lectura { margin-top: 22px; }
+.seccion-lectura h2 { font-size: 24px; margin: 0 0 6px; }
+.a-confirmar { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 6px; background: #3A2E14; color: #F6D59A; font-size: 12px; font-weight: 700; letter-spacing: .3px; }
+.crono-dia { margin-top: 12px; font-family: var(--titulo); font-weight: 600; font-size: 20px; display: flex; gap: 10px; align-items: baseline; }
+.crono-dia small { font-family: var(--texto); font-weight: 400; font-size: 14px; color: var(--niebla); }
+.crono-lectura { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--linea-suave); font-size: 16px; }
+.crono-lectura .hora { font-weight: 600; color: var(--lima); font-variant-numeric: tabular-nums; }
+.cambio { padding: 6px 0; border-bottom: 1px solid var(--linea-suave); font-size: 15px; }
+.cambio time { display: block; font-size: 12px; color: var(--niebla); }
+.reglas, .checklist { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; line-height: 1.4; }
+.checklist { list-style: none; padding-left: 0; }
+.checklist li::before { content: ''; display: inline-block; width: 14px; height: 14px; border: 2px solid var(--niebla); border-radius: 3px; margin-right: 10px; vertical-align: -2px; }
+.ampliado { overflow: auto; max-height: 70vh; background: #fff; border-radius: 8px; }
+.ampliado svg { width: 220%; height: auto; display: block; }
+.marca-hoja { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--lima); }
+.marca-hoja .icono svg { width: 16px; height: 16px; }
+
 /* Documento del presupuesto (A4 a 794 px). Medidas fijas: no depende del tamaño de la pantalla. */
 .hoja { width: 794px; min-height: 1123px; background: #FFFFFF; color: #0F1A2E; font-family: var(--texto); display: flex; flex-direction: column; }
 .dp-cabeza { background: #0F1A2E; padding: 32px 56px 28px; display: flex; justify-content: space-between; align-items: center; }

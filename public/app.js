@@ -8,6 +8,8 @@ import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
 import { vistaEditorHoja } from './hoja/editor.js';
 import './hoja/pestanas-plano-luces.js';
+import './hoja/pestana-lista.js';
+import { vistaHoja } from './hoja/lectura.js';
 import { vistaPresupuestos, vistaFormularioPresupuesto, vistaDocumentoPresupuesto, vistaAjustesPresupuestos } from './presupuestos.js';
 
 const raiz = document.getElementById('app');
@@ -131,6 +133,7 @@ function filaEvento(ev, mio, actual) {
     el('div', { class: 'cuerpo' },
       el('div', { class: 'arriba' }, el('span', { class: 'tipo' }, ev.tipo), el('span', { class: `estado ${ev.estado}` }, ev.estado)),
       ev.lugar ? el('span', { class: 'lugar' }, ev.lugar) : null,
+      ev.tieneHoja ? el('span', { class: 'marca-hoja' }, icono('lista'), 'Tiene hoja de ruta') : null,
       ev.servicio ? el('span', { class: 'servicio' }, ev.servicio) : null,
       esSocio() ? el('span', { class: 'monto' }, ev.monto == null ? 'Falta monto' : pesos(ev.monto)) : null,
       ev.personal.length ? el('div', { class: 'chips' }, ev.personal.map((p) => el('span', { class: `chip${p.id === sesion.personaId ? ' yo' : ''}` }, p.nombre))) : null),
@@ -226,6 +229,7 @@ async function vistaDetalle(id) {
       ev.tieneRider && esSocio() && ev.riderNombre ? el('p', { class: 'archivo' }, ev.riderNombre) : null,
       botonRider,
       !ev.tieneRider ? el('p', { class: 'archivo' }, 'Este evento todavía no tiene rider.') : null,
+      !esSocio() && ev.tieneHoja ? el('a', { class: 'boton suave ancho', href: `#/evento/${ev.id}/hoja` }, icono('lista'), 'Hoja de ruta') : null,
       esSocio() ? (ev.hoja
         ? el('a', { class: 'boton suave ancho', href: `#/evento/${ev.id}/hoja/editar` }, icono('lista'), 'Hoja de ruta')
         : el('button', { class: 'boton borde ancho', onclick: async (e) => {
@@ -452,6 +456,7 @@ async function mostrar() {
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
     else if (hash === '#/ajustes/catalogos' && esSocio()) vista = await vistaCatalogos();
     else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja\/editar$/)) && esSocio()) vista = await vistaEditorHoja(Number(m[1]));
+    else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja$/))) vista = await vistaHoja(Number(m[1]));
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);
     else if (hash === '#/finanzas' && esSocio()) { vista = await vistaFinanzas(); pestana = 'finanzas'; }
     else if (hash === '#/finanzas/pagos' && esSocio()) { vista = await vistaParaCargar(); pestana = 'finanzas'; }

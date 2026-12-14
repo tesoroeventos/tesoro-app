@@ -71,8 +71,9 @@ export function rutasHojas() {
     const ev = conEvento(req, res);
     if (!ev) return;
     const h = leerHoja(db, ev.id);
-    const evento = armarEvento(db, ev, esSocio(req));
-    if (!esSocio(req)) {
+    const evento = armarEvento(db, ev, esSocio(req) && req.query.como !== 'equipo');
+    // ?como=equipo: el socio ve exactamente lo que ve el equipo (la versión publicada).
+    if (!esSocio(req) || req.query.como === 'equipo') {
       if (!h?.publicada) return sinHoja(res);
       const pub = JSON.parse(h.publicada);
       return res.json({ hoja: pub.hoja, catalogos: pub.catalogos, versionPub: h.version_pub, publicadaEn: h.publicada_en, cambios: cambiosDe(db, ev.id), evento });

@@ -139,6 +139,57 @@ def plano(b):
     check('falta completar cuenta las luces sin address', '3 de 4 luces sin address' in pg.inner_text('.falta'))
     ctx.close()
 
+def entrar_equipo(b, nombre='Nico', **extra):
+    ctx, pg = pagina(b, **extra)
+    pg.goto(B + '/'); pg.wait_for_selector('.teclado')
+    for t in '1234': pg.click(f'.teclado button:text-is("{t}")')
+    pg.click('.teclado button:text-is("Entrar")'); pg.click(f'.nombre:has-text("{nombre}")'); pg.click('text=Ver la agenda')
+    pg.wait_for_selector('.evento'); return ctx, pg
+
+def equipo(b):
+    ev = asegurar_hoja()
+    if not any(q['nombre'] == 'PA QSC KC12' for q in api('/catalogos/equipos')):
+        api('/catalogos/equipos', {'categoria': 'Sonido', 'nombre': 'PA QSC KC12'})
+    ctx, pg = socio(b)
+    pg.goto(B + f'/#/evento/{ev}/hoja/editar'); pg.wait_for_selector('.pestanas-hoja')
+    pg.click('.pestanas-hoja button:text-is("Lista")')
+    pg.click('text=Agregar del catálogo'); pg.click('dialog button:has-text("PA QSC KC12")'); pg.click('dialog button:text-is("Listo")')
+    pg.fill('input[aria-label="Cantidad de PA QSC KC12"]', '2')
+    pg.fill('input[aria-label="Renglón nuevo"]', 'Alargues'); pg.click('button:text-is("Agregar renglón")')
+    esperar_guardado(pg)
+    pg.screenshot(path=D + 'h7-lista.png', full_page=True)
+    pg.click('.barra-hoja button'); pg.wait_for_selector('#aviso:has-text("Publicada")')
+    pg.click('text=Vista del equipo'); pg.wait_for_selector('.lectura-hoja')
+    check('el socio ve la vista del equipo', 'Ruta 9 km 8' in pg.inner_text('.lectura-hoja'))
+    ctx.close()
+
+    eq_ctx, eq = entrar_equipo(b)
+    check('la agenda marca la hoja', eq.locator(f'a.evento[href="#/evento/{ev}"] .marca-hoja').count() == 1)
+    eq.click(f'a.evento[href="#/evento/{ev}"]'); eq.click('text=Hoja de ruta'); eq.wait_for_selector('.lectura-hoja')
+    t = eq.inner_text('.lectura-hoja')
+    check('ve dirección, cronograma y armado', 'Ruta 9 km 8' in t and 'Jue 18/02' in t and 'Carga en depósito' in t and 'Javier' in t)
+    check('ve plano, planta y qué llevar', eq.locator('.papel-plano svg').count() == 2 and 'PA QSC KC12' in t and 'Beam' in t)
+    check('ve últimos cambios', 'Últimos cambios' in t)
+    check('el equipo no ve plata', '$' not in eq.inner_text('body'))
+    eq.screenshot(path=D + 'h8-equipo.png', full_page=True)
+    # Sin señal: se ve la copia guardada
+    eq_ctx.set_offline(True)
+    eq.evaluate("location.hash = '#/'"); eq.wait_for_timeout(500)
+    eq.evaluate(f"location.hash = '#/evento/{ev}/hoja'"); eq.wait_for_selector('.lectura-hoja')
+    check('sin señal muestra la copia con aviso', 'Sin señal' in eq.inner_text('.lectura-hoja') and 'Ruta 9 km 8' in eq.inner_text('.lectura-hoja'))
+    eq_ctx.set_offline(False)
+    # Despublicada: deja de verse y se borra la copia
+    api(f'/eventos/{ev}/hoja/despublicar', {}, 'POST')
+    eq.evaluate("location.hash = '#/'"); eq.wait_for_selector('.evento')
+    eq.evaluate(f"location.hash = '#/evento/{ev}/hoja'"); eq.wait_for_selector('text=Este evento no tiene hoja de ruta')
+    eq_ctx.set_offline(True)
+    eq.evaluate("location.hash = '#/'"); eq.wait_for_timeout(500)
+    eq.evaluate(f"location.hash = '#/evento/{ev}/hoja'"); eq.wait_for_timeout(800)
+    check('despublicada tampoco se ve sin señal', 'Ruta 9 km 8' not in eq.inner_text('body'))
+    eq_ctx.set_offline(False)
+    api(f'/eventos/{ev}/hoja/publicar', {}, 'POST')
+    eq_ctx.close()
+
 def catalogos(b):
     ctx, pg = socio(b)
     pg.goto(B + '/#/ajustes'); pg.wait_for_selector('.persona')

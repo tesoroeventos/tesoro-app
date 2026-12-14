@@ -188,3 +188,15 @@ test('flags del evento', async () => {
   assert.equal('hoja' in e, false);
   assert.equal((await eq('get', '/api/eventos')).body.find((x) => x.id === id).tieneHoja, true);
 });
+
+test('el socio puede ver la hoja como la ve el equipo', async () => {
+  const { adm, conHoja, guardar } = await preparar();
+  const id = await conHoja();
+  await adm('get', `/api/eventos/${id}/hoja?como=equipo`).expect(404);
+  await guardar(id, { direccion: 'publicada' });
+  await adm('post', `/api/eventos/${id}/hoja/publicar`).expect(200);
+  await guardar(id, { direccion: 'borrador nuevo' });
+  const r = (await adm('get', `/api/eventos/${id}/hoja?como=equipo`).expect(200)).body;
+  assert.equal(r.hoja.direccion, 'publicada');
+  assert.equal('borrador' in r, false);
+});
