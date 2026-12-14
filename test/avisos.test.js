@@ -96,6 +96,7 @@ test('el cliente manda el form a UltraMsg', async () => {
   assert.equal(llamadas[0].opts.headers['Content-Type'], 'application/x-www-form-urlencoded');
   const body = new URLSearchParams(llamadas[0].opts.body);
   assert.deepEqual([body.get('token'), body.get('to'), body.get('body')], ['tok', '5491100000001', 'hola']);
+  assert.ok(llamadas[0].opts.signal instanceof AbortSignal);
 });
 
 test('el cliente lanza error si UltraMsg contesta con error', async () => {

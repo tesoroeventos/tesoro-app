@@ -22,6 +22,6 @@ if (process.env.ULTRAMSG_INSTANCE && process.env.ULTRAMSG_TOKEN) {
   console.warn('Faltan ULTRAMSG_INSTANCE o ULTRAMSG_TOKEN: no se van a mandar avisos de WhatsApp.');
 }
 
-const app = createApp({ db, archivosDir: ARCHIVOS_DIR, whatsapp });
+const app = createApp({ db, archivosDir: ARCHIVOS_DIR, whatsapp, appUrl: process.env.APP_URL || null });
 programarTareas({ db, whatsapp, backupDir: BACKUP_DIR });
 app.listen(PORT, '0.0.0.0', () => console.log(`Tesoro escuchando en el puerto ${PORT}, base en ${DB_PATH}`));

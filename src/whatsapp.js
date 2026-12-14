@@ -5,6 +5,7 @@ export function crearClienteWhatsApp({ instance, token, fetch = globalThis.fetch
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ token, to: telefono, body: texto }).toString(),
+        signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) throw new Error(`UltraMsg respondió ${res.status}`);
       const datos = await res.json().catch(() => ({}));

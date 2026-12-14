@@ -8,11 +8,11 @@ export function whatsappFalso() {
   return { enviados: [], async enviar(telefono, texto) { this.enviados.push({ telefono, texto }); } };
 }
 
-export function appDePrueba() {
+export function appDePrueba(opciones = {}) {
   const db = abrirDb(':memory:');
   const archivosDir = mkdtempSync(join(tmpdir(), 'tesoro-'));
-  const whatsapp = whatsappFalso();
-  const app = createApp({ db, archivosDir, whatsapp });
+  const whatsapp = 'whatsapp' in opciones ? opciones.whatsapp : whatsappFalso();
+  const app = createApp({ db, archivosDir, whatsapp, appUrl: opciones.appUrl });
   return { app, db, archivosDir, whatsapp };
 }
 
