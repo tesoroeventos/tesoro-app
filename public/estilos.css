@@ -154,7 +154,24 @@ dialog::backdrop { background: rgba(5, 10, 20, .7); }
 dialog h2 { font-size: 26px; margin-bottom: 8px; }
 dialog p { color: var(--niebla); line-height: 1.45; }
 dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
-#aviso { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--tiza); color: var(--noche); padding: 12px 18px; border-radius: 12px; font-weight: 600; z-index: 10; max-width: 90vw; }
+#aviso { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--tiza); color: var(--noche); padding: 12px 18px; border-radius: 12px; font-weight: 600; line-height: 1.4; z-index: 10; width: max-content; max-width: min(90vw, 440px); }
+
+/* Pestañas y novedades */
+#app.con-pestanas { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.pestanas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; background: var(--tablero); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
+.pestana { flex: 1 1 0; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--niebla); text-decoration: none; font-size: 13px; font-weight: 600; position: relative; }
+.pestana[aria-current="page"] { color: var(--lima); }
+.burbuja { position: absolute; top: 6px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--lima); color: var(--sobre-lima); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+#app.con-pestanas .flotante { bottom: calc(84px + env(safe-area-inset-bottom)); }
+.tipo-nov { font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--linea); color: var(--tiza-2); }
+.etiqueta.urgente { background: #3A2330; color: #F7B4AE; }
+.vencida { color: var(--cancelado); font-size: 15px; font-weight: 600; }
+.novedad .tipo { font-size: 21px; }
+.novedad.resuelta .tipo { color: var(--tiza-2); }
+.estado.nov-Pendiente { color: var(--pendiente); }
+.estado.nov-Hecha { color: var(--confirmado); }
+.estado.nov-Cerrada { color: var(--niebla); }
+.foto-nov { width: 100%; border-radius: 12px; display: block; }
 
 /* PC: agenda y detalle lado a lado */
 #app.ancho .flotante { right: 24px; }

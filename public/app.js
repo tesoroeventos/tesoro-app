@@ -1,105 +1,10 @@
 // App Tesoro Eventos: PWA sin framework. Rutas por hash.
 import { leerMonto, pesos } from './montos.js';
+import { etiquetaDia, hoyTexto } from './fechas-app.js';
+import { guardado, sesion, esSocio, el, icono, aviso, ErrorApi, api, ir, abrirDialogo, cerrarDialogo, confirmar } from './base.js';
+import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } from './novedades.js';
 
 const raiz = document.getElementById('app');
-const dialogo = document.getElementById('dialogo');
-
-/* ---------- guardado local (puede fallar en modo privado) ---------- */
-const guardado = {
-  leer(clave) { try { return localStorage.getItem(`tesoro.${clave}`); } catch { return null; } },
-  escribir(clave, valor) { try { valor == null ? localStorage.removeItem(`tesoro.${clave}`) : localStorage.setItem(`tesoro.${clave}`, valor); } catch { /* sin guardado */ } },
-};
-const sesion = {
-  get token() { return guardado.leer('token'); },
-  get rol() { return guardado.leer('rol'); },
-  get personaId() { const v = guardado.leer('personaId'); return v ? Number(v) : null; },
-  get nombre() { return guardado.leer('nombre'); },
-  abrir(token, rol, nombre = null) { guardado.escribir('token', token); guardado.escribir('rol', rol); guardado.escribir('nombre', nombre); },
-  cerrar() { ['token', 'rol', 'nombre', 'agenda'].forEach((c) => guardado.escribir(c, null)); },
-  elegir(personaId, nombre) { guardado.escribir('personaId', personaId == null ? null : String(personaId)); guardado.escribir('nombre', nombre); },
-};
-const esSocio = () => sesion.rol === 'admin';
-
-/* ---------- utilidades ---------- */
-function el(tag, attrs = {}, ...hijos) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
-    else if (k === 'class') n.className = v;
-    else if (k === 'html') n.innerHTML = v; // solo para íconos propios
-    else n.setAttribute(k, v === true ? '' : v);
-  }
-  for (const h of hijos.flat()) if (h != null && h !== false) n.append(h instanceof Node ? h : String(h));
-  return n;
-}
-
-const ICONOS = {
-  atras: '<path d="M15 6l-6 6 6 6"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  bajar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
-  subir: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
-  candado: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  mas: '<path d="M12 5v14M5 12h14"/>',
-  cruz: '<path d="M6 6l12 12M18 6L6 18"/>',
-  ok: '<path d="M5 12l5 5 9-10"/>',
-};
-const icono = (nombre) => el('span', { 'aria-hidden': 'true', class: 'icono', html: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONOS[nombre]}</svg>` });
-
-const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-function fechaLocal(texto) { const [a, m, d] = texto.split('-').map(Number); return new Date(a, m - 1, d); }
-function etiquetaDia(texto) { const f = fechaLocal(texto); return `${DIAS[f.getDay()]} ${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')}`; }
-function hoyTexto() { const f = new Date(); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`; }
-
-let avisoTimer;
-function aviso(texto) {
-  const a = document.getElementById('aviso');
-  a.textContent = texto; a.hidden = false;
-  clearTimeout(avisoTimer); avisoTimer = setTimeout(() => { a.hidden = true; }, 3200);
-}
-
-class ErrorApi extends Error { constructor(msg, status) { super(msg); this.status = status; } }
-
-async function api(ruta, { metodo = 'GET', cuerpo, archivo } = {}) {
-  const headers = {};
-  if (sesion.token) headers.Authorization = `Bearer ${sesion.token}`;
-  let body;
-  if (archivo) { body = new FormData(); body.append('archivo', archivo); }
-  else if (cuerpo !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(cuerpo); }
-  const res = await fetch(`/api${ruta}`, { method: metodo, headers, body });
-  if (res.status === 401 && !ruta.startsWith('/ingreso')) {
-    sesion.cerrar();
-    ir('#/');
-    throw new ErrorApi('Tenés que volver a entrar', 401);
-  }
-  if (!res.ok) {
-    const datos = await res.json().catch(() => ({}));
-    throw new ErrorApi(datos.error || 'Algo falló, probá de nuevo', res.status);
-  }
-  if (res.status === 204) return null;
-  const tipo = res.headers.get('content-type') || '';
-  return tipo.includes('application/json') ? res.json() : res;
-}
-
-function ir(hash) { if (location.hash === hash) mostrar(); else location.hash = hash; }
-
-/* ---------- diálogo ---------- */
-function abrirDialogo(...contenido) {
-  dialogo.replaceChildren(...contenido);
-  if (!dialogo.open) dialogo.showModal();
-}
-const cerrarDialogo = () => dialogo.close();
-function confirmar(titulo, texto, etiqueta, peligro = false) {
-  return new Promise((resolver) => {
-    const fin = (v) => { cerrarDialogo(); resolver(v); };
-    abrirDialogo(
-      el('h2', {}, titulo), el('p', {}, texto),
-      el('div', { class: 'botones' },
-        el('button', { class: 'boton suave chico', onclick: () => fin(false) }, 'Cancelar'),
-        el('button', { class: `boton chico ${peligro ? 'peligro' : 'primario'}`, onclick: () => fin(true) }, etiqueta)),
-    );
-  });
-}
 
 /* ---------- ingreso con PIN ---------- */
 function pantallaPin() {
@@ -502,9 +407,12 @@ async function vistaAjustes() {
 /* ---------- ruteo ---------- */
 const ancho = () => window.matchMedia('(min-width: 900px)').matches;
 
+let turno = 0;
+
 async function mostrar() {
+  const miTurno = ++turno;
   const hash = location.hash || '#/';
-  raiz.classList.remove('ancho');
+  raiz.classList.remove('ancho', 'con-pestanas');
   if (!sesion.token) {
     raiz.replaceChildren(hash === '#/socio' ? pantallaSocio() : pantallaPin());
     return;
@@ -512,11 +420,16 @@ async function mostrar() {
   try {
     let vista;
     let m;
+    let pestana = null;
     if (hash === '#/socio') { ir('#/'); return; }
     if (hash === '#/nombre') vista = await pantallaNombre();
     else if (!esSocio() && !sesion.personaId) { ir('#/nombre'); return; }
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);
+    else if (hash === '#/novedades') { vista = await vistaNovedades(); pestana = 'novedades'; }
+    else if (hash === '#/novedad/nueva' && esSocio()) vista = await vistaFormularioNovedad(null);
+    else if ((m = hash.match(/^#\/novedad\/(\d+)\/editar$/)) && esSocio()) vista = await vistaFormularioNovedad(Number(m[1]));
+    else if ((m = hash.match(/^#\/novedad\/(\d+)$/))) { vista = await vistaNovedad(Number(m[1])); pestana = 'novedades'; }
     else if ((m = hash.match(/^#\/evento\/(\d+)\/editar$/)) && esSocio()) vista = await vistaFormulario(Number(m[1]));
     else if ((m = hash.match(/^#\/evento\/(\d+)$/))) {
       const detalle = await vistaDetalle(Number(m[1]));
@@ -524,14 +437,20 @@ async function mostrar() {
         raiz.classList.add('ancho');
         vista = el('div', { class: 'dos-columnas' }, await vistaAgenda(Number(m[1])), detalle);
       } else vista = detalle;
-    } else vista = await vistaAgenda();
-    raiz.replaceChildren(vista);
+      pestana = 'agenda';
+    } else { vista = await vistaAgenda(); pestana = 'agenda'; }
+    const novedades = pestana ? await api('/novedades').catch(() => null) : null;
+    if (miTurno !== turno) return; // llegó otra pantalla mientras esta cargaba
+    if (pestana) {
+      raiz.classList.add('con-pestanas');
+      raiz.replaceChildren(vista, barraPestanas(pestana, novedades));
+    } else raiz.replaceChildren(vista);
     window.scrollTo(0, 0);
   } catch (e) {
-    if (e.status === 401) return;
+    if (e.status === 401 || miTurno !== turno) return;
     raiz.replaceChildren(el('section', {},
       el('h1', {}, 'No se pudo cargar'),
-      el('p', { class: 'subtitulo' }, e.status === 404 ? 'Ese evento ya no existe.' : !(e instanceof ErrorApi) ? 'No hay conexión. Probá de nuevo cuando vuelva la señal.' : e.message),
+      el('p', { class: 'subtitulo' }, e.status === 404 ? 'Eso ya no existe. Puede que lo hayan borrado.' : !(e instanceof ErrorApi) ? 'No hay conexión. Probá de nuevo cuando vuelva la señal.' : e.message),
       el('div', { style: 'height: 20px' }),
       el('a', { class: 'boton suave', href: '#/' }, 'Volver a la agenda')));
   }
