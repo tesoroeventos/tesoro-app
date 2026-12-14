@@ -256,6 +256,19 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .tarjeta-titulo { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--tiza); }
 .tarjeta-titulo .lugar { font-size: 15px; color: var(--tiza-2); }
 
+.catalogos input, .catalogos select { min-height: 44px; padding: 0 10px; border: 1px solid var(--linea); border-radius: 10px; background: var(--tablero); color: var(--tiza); font-size: 16px; width: 100%; min-width: 0; }
+.catalogos input[type=color] { padding: 4px; width: 48px; }
+.catalogos .sigla { text-align: center; text-transform: uppercase; }
+.catalogos .boton { margin-top: 8px; }
+.cat-fila { display: grid; gap: 8px; align-items: center; margin-top: 8px; }
+.cat-luz { grid-template-columns: 48px minmax(0, 1fr) 56px 40px; }
+.cat-equipo { grid-template-columns: minmax(0, 1fr) 40px; }
+.cat-nuevo-equipo { grid-template-columns: 150px minmax(0, 1fr); }
+.cat-nueva { opacity: .9; }
+.cat-grupo h3 { margin: 14px 0 0; font-size: 15px; font-weight: 600; color: var(--niebla); }
+.cat-vehiculo { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.cat-vehiculo .fila-campos { margin: 0; }
+
 /* Documento del presupuesto (A4 a 794 px). Medidas fijas: no depende del tamaño de la pantalla. */
 .hoja { width: 794px; min-height: 1123px; background: #FFFFFF; color: #0F1A2E; font-family: var(--texto); display: flex; flex-direction: column; }
 .dp-cabeza { background: #0F1A2E; padding: 32px 56px 28px; display: flex; justify-content: space-between; align-items: center; }

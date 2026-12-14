@@ -5,6 +5,7 @@ import { guardado, sesion, esSocio, el, icono, aviso, ErrorApi, api, ir, abrirDi
 import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } from './novedades.js';
 import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda } from './finanzas.js';
 import { seccionMisGastos } from './gastos.js';
+import { vistaCatalogos } from './catalogos.js';
 import { vistaPresupuestos, vistaFormularioPresupuesto, vistaDocumentoPresupuesto, vistaAjustesPresupuestos } from './presupuestos.js';
 
 const raiz = document.getElementById('app');
@@ -404,6 +405,9 @@ async function vistaAjustes() {
           try { await api('/ajustes/finanzas', { metodo: 'PUT', cuerpo: { desde: desde.value || null } }); aviso('Guardado'); } catch (e) { aviso(e.message); }
         } }, 'Guardar'))),
       el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'Los eventos de antes de esta fecha no entran en Finanzas (se llevaron en las planillas). Vacío: entran todos.')),
+    el('a', { class: 'tarjeta', href: '#/ajustes/catalogos', style: 'margin-top: 12px; text-decoration: none; color: var(--tiza)' },
+      el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Catálogos de la hoja de ruta'),
+      el('span', { style: 'font-size: 14px; color: var(--niebla)' }, 'Tipos de luces, equipos y vehículos.')),
     el('a', { class: 'tarjeta', href: '#/presupuestos/ajustes', style: 'margin-top: 12px; text-decoration: none; color: var(--tiza)' },
       el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Presupuestos'),
       el('span', { style: 'font-size: 14px; color: var(--niebla)' }, 'Teléfonos, condiciones, lámina de pantalla y próximo número.')),
@@ -438,6 +442,7 @@ async function mostrar() {
     if (hash === '#/nombre') vista = await pantallaNombre();
     else if (!esSocio() && !sesion.personaId) { ir('#/nombre'); return; }
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
+    else if (hash === '#/ajustes/catalogos' && esSocio()) vista = await vistaCatalogos();
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);
     else if (hash === '#/finanzas' && esSocio()) { vista = await vistaFinanzas(); pestana = 'finanzas'; }
     else if (hash === '#/finanzas/pagos' && esSocio()) { vista = await vistaParaCargar(); pestana = 'finanzas'; }
