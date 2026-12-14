@@ -3,8 +3,8 @@
 import { el, icono, aviso, api, ErrorApi, esSocio, abrirDialogo, cerrarDialogo } from '../base.js';
 import { CATEGORIAS, textoDia, fechaDeDia, etiquetaCorta, quienesArman, pendientes } from './comun.js';
 import { svgPlano, svgPlantaTodo } from './dibujo.js';
+import { guardarCopia, leerCopia, borrarCopia } from './copias.js';
 
-const claveLectura = (id) => `hoja-lectura-${id}`;
 const dos = (n) => String(n).padStart(2, '0');
 function fechaHora(iso) {
   const f = new Date(iso);
@@ -21,14 +21,7 @@ export function lucesPorEstructura(hoja, catalogos) {
   });
 }
 
-function guardarCopia(id, datos) {
-  try { localStorage.setItem(claveLectura(id), JSON.stringify(datos)); } catch {
-    // Sin lugar: se guarda sin la foto de fondo, que es lo más pesado.
-    try { localStorage.setItem(claveLectura(id), JSON.stringify({ ...datos, hoja: { ...datos.hoja, plano: { ...datos.hoja.plano, fondo: null } } })); } catch { /* nada */ }
-  }
-}
-function leerCopia(id) { try { return JSON.parse(localStorage.getItem(claveLectura(id))); } catch { return null; } }
-const borrarCopia = (id) => { try { localStorage.removeItem(claveLectura(id)); } catch { /* nada */ } };
+const almacen = () => { try { return localStorage; } catch { return null; } };
 
 // Devuelve { datos, sinSenal, borrador } o lanza ErrorApi 404 si no hay hoja para ver.
 async function traer(eventoId) {
@@ -41,11 +34,11 @@ async function traer(eventoId) {
       }
     }
     const datos = await api(`/eventos/${eventoId}/hoja`);
-    guardarCopia(eventoId, datos);
+    guardarCopia(almacen(), eventoId, datos);
     return { datos };
   } catch (e) {
-    if (e instanceof ErrorApi) { if (e.status === 404) borrarCopia(eventoId); throw e; }
-    const copia = leerCopia(eventoId);
+    if (e instanceof ErrorApi) { if (e.status === 404) borrarCopia(almacen(), eventoId); throw e; }
+    const copia = leerCopia(almacen(), eventoId);
     if (!copia) throw new Error('Sin señal y este celular todavía no tiene guardada esta hoja de ruta.');
     return { datos: copia, sinSenal: true };
   }

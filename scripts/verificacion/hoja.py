@@ -86,13 +86,16 @@ def editor(b):
     otro.goto(B + f'/#/evento/{ev}/hoja/editar'); otro.wait_for_selector('.pestanas-hoja')
     otro.fill('input[aria-label="Dirección"]', 'Ruta 9 km 81'); esperar_guardado(otro)
     pg.fill('input[aria-label="Contacto en el lugar"]', 'Rosa (encargada) 11 5555-0000')
-    pg.wait_for_selector('dialog:has-text("cambió mientras la editabas")')
+    pg.wait_for_selector('#aviso:has-text("Otro socio cambió esta hoja")')
     pg.screenshot(path=D + 'h4-conflicto.png')
-    pg.click('dialog button:text-is("Quedarme con lo mío")'); esperar_guardado(pg)
+    check('conflicto en vivo: carga la versión del otro', pg.input_value('input[aria-label="Dirección"]') == 'Ruta 9 km 81')
+    esperar_guardado(pg)
     h = api(f'/eventos/{ev}/hoja')['borrador']
-    check('conflicto resuelto con lo mío', h['contacto'] == 'Rosa (encargada) 11 5555-0000')
+    check('lo del otro no se pisa', h['direccion'] == 'Ruta 9 km 81')
+    pg.fill('input[aria-label="Contacto en el lugar"]', 'Rosa (encargada) 11 5555-0000'); esperar_guardado(pg)
     otro.reload(); otro.wait_for_selector('.pestanas-hoja')
-    check('el otro ve lo último', otro.input_value('input[aria-label="Contacto en el lugar"]') == 'Rosa (encargada) 11 5555-0000')
+    check('el otro ve lo último', otro.input_value('input[aria-label="Contacto en el lugar"]') == 'Rosa (encargada) 11 5555-0000'
+          and otro.input_value('input[aria-label="Dirección"]') == 'Ruta 9 km 81')
     ctx2.close(); ctx.close()
 
 def asegurar_hoja():

@@ -1,5 +1,5 @@
-const CACHE = 'tesoro-v15';
-const SHELL = ['./', 'index.html', 'estilos.css', 'app.js', 'base.js', 'fechas-app.js', 'novedades.js', 'presupuestos.js', 'finanzas.js', 'gastos.js', 'catalogos.js', 'hoja/comun.js', 'hoja/guardado.js', 'hoja/editor.js', 'hoja/dibujo.js', 'hoja/pestanas-plano-luces.js', 'hoja/pestana-lista.js', 'hoja/lectura.js', 'hoja/pdf.js', 'documento-presupuesto.js', 'montos.js', 'manifest.webmanifest', 'iconos/logo.png', 'iconos/icono-192.png',
+const CACHE = 'tesoro-v16';
+const SHELL = ['./', 'index.html', 'estilos.css', 'app.js', 'base.js', 'fechas-app.js', 'novedades.js', 'presupuestos.js', 'finanzas.js', 'gastos.js', 'catalogos.js', 'hoja/comun.js', 'hoja/guardado.js', 'hoja/editor.js', 'hoja/dibujo.js', 'hoja/pestanas-plano-luces.js', 'hoja/pestana-lista.js', 'hoja/lectura.js', 'hoja/pdf.js', 'hoja/copias.js', 'vendor/jspdf.umd.min.js', 'documento-presupuesto.js', 'montos.js', 'manifest.webmanifest', 'iconos/logo.png', 'iconos/icono-192.png',
   'fuentes/barlow-latin-400-normal.woff2', 'fuentes/barlow-latin-500-normal.woff2', 'fuentes/barlow-latin-600-normal.woff2', 'fuentes/barlow-condensed-latin-600-normal.woff2', 'fuentes/barlow-condensed-latin-700-normal.woff2', 'fuentes/permanent-marker-latin-400-normal.woff2'];
 
 self.addEventListener('install', (e) => {

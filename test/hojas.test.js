@@ -200,3 +200,15 @@ test('el socio puede ver la hoja como la ve el equipo', async () => {
   assert.equal(r.hoja.direccion, 'publicada');
   assert.equal('borrador' in r, false);
 });
+
+test('cambios que no figuran en el resumen igual se publican', async () => {
+  const { adm, eq, conHoja, guardar } = await preparar();
+  const id = await conHoja();
+  await guardar(id, { estructuras: [{ id: 'e1', nombre: 'Truss', tipo: 'truss', largo: 6, aparejos: 2, fx: [] }] });
+  await adm('post', `/api/eventos/${id}/hoja/publicar`).expect(200);
+  await guardar(id, { estructuras: [{ id: 'e1', nombre: 'Truss', tipo: 'truss', largo: 12, aparejos: 4, fx: [] }] });
+  assert.equal((await adm('get', `/api/eventos/${id}/hoja`)).body.hayCambios, true);
+  const r = (await adm('post', `/api/eventos/${id}/hoja/publicar`).expect(200)).body;
+  assert.deepEqual(r.cambios, ['Otros cambios en la hoja']);
+  assert.equal((await eq('get', `/api/eventos/${id}/hoja`)).body.hoja.estructuras[0].largo, 12);
+});

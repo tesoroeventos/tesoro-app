@@ -1,7 +1,7 @@
 // Editor de la hoja de ruta (solo socios). Pestañas como en la app vieja: Datos, Horarios, Equipo, Plano, Luces, Lista.
 import { el, icono, aviso, ErrorApi, api, ir, abrirDialogo, cerrarDialogo, confirmar } from '../base.js';
 import { DIAS_CRONO, fechaDeDia, etiquetaCorta, quienesArman, pendientes } from './comun.js';
-import { crearGuardador, leerPendiente, borrarPendiente } from './guardado.js';
+import { crearGuardador, leerPendiente, borrarPendiente, frenarGuardador } from './guardado.js';
 
 const fallo = (e) => aviso(e instanceof ErrorApi ? e.message : 'No hay conexión. Probá de nuevo.');
 let pestanaActual = 'datos';
@@ -167,7 +167,9 @@ async function publicar(ctx, boton) {
   boton.disabled = true;
   try {
     await ctx.guardador.ahora();
-    if (ctx.guardador.pendiente()) throw new Error('Sin señal: la hoja todavía no se guardó. Probá cuando vuelva.');
+    if (ctx.guardador.pendiente()) {
+      throw new Error(ctx.ultimoEstado === 'sin-senal' ? 'Sin señal: la hoja todavía no se guardó. Probá cuando vuelva.' : 'La hoja todavía no se guardó. Esperá un momento y probá de nuevo.');
+    }
     const primera = !ctx.estado.publicada;
     const r = await api(`/eventos/${ctx.evento.id}/hoja/publicar`, { metodo: 'POST' });
     ctx.estado.publicada = true; ctx.estado.hayCambios = false;
@@ -190,7 +192,8 @@ const TEXTO_ESTADO = { guardado: 'Guardado', esperando: 'Guardando…', guardand
 
 /* ---------- vista ---------- */
 export async function vistaEditorHoja(eventoId) {
-  let datos = await api(`/eventos/${eventoId}/hoja`);
+  await frenarGuardador(eventoId); // si quedó uno de una visita anterior, termina su envío antes de leer
+  const datos = await api(`/eventos/${eventoId}/hoja`);
   const pendiente = leerPendiente(eventoId);
   let mandarAlAbrir = null;
   if (pendiente?.hoja) {
@@ -246,11 +249,19 @@ export async function vistaEditorHoja(eventoId) {
   ctx.guardador = crearGuardador({
     eventoId,
     version: datos.version,
-    alEstado: (e, msj) => { indicador.textContent = e === 'error' && msj ? `No se guardó: ${msj}` : TEXTO_ESTADO[e]; indicador.dataset.estado = e; },
+    pedir: (hoja, version) => api(`/eventos/${eventoId}/hoja`, { metodo: 'PUT', cuerpo: { contenido: hoja, version } }),
+    alEstado: (e, msj) => {
+      ctx.ultimoEstado = e;
+      indicador.textContent = e === 'error' && msj ? `No se guardó: ${msj}` : TEXTO_ESTADO[e];
+      indicador.dataset.estado = e;
+    },
+    // Otro socio guardó mientras se editaba: se carga su versión. Se pierde solo lo de los últimos segundos.
     alConflicto: async ({ suya, version }) => {
-      const cual = await preguntarCual('La hoja cambió mientras la editabas', 'Otro socio guardó esta hoja recién. ¿Con cuál te quedás? La otra se descarta.');
-      if (cual === 'mia') await ctx.guardador.retomar(version, ctx.hoja);
-      else { await ctx.guardador.retomar(version); ctx.hoja = suya; ctx.repintar(); }
+      await ctx.guardador.retomar(version);
+      if (suya) ctx.hoja = suya;
+      ctx.estado.hayCambios = true;
+      ctx.repintarTodo();
+      aviso('Otro socio cambió esta hoja recién. Se cargó su versión: revisá lo último que escribiste.', 7000);
     },
   });
 

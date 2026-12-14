@@ -84,7 +84,7 @@ export function rutasHojas() {
     const pub = h.publicada ? JSON.parse(h.publicada) : null;
     res.json({
       borrador, version: h.version, publicada: !!pub, versionPub: h.version_pub, publicadaEn: h.publicada_en,
-      hayCambios: pub ? diffHojas(pub.hoja, borrador, catalogos).length > 0 : true,
+      hayCambios: pub ? JSON.stringify(pub.hoja) !== JSON.stringify(borrador) : true,
       cambios: cambiosDe(db, ev.id), catalogos, evento,
     });
   });
@@ -129,8 +129,13 @@ export function rutasHojas() {
       const borrador = JSON.parse(h.borrador);
       const catalogos = catalogosDeHoja(db, borrador, { soloUsados: true });
       const anterior = h.publicada ? JSON.parse(h.publicada) : null;
-      const cambios = anterior ? diffHojas(anterior.hoja, borrador, { luces: [...anterior.catalogos.luces, ...catalogos.luces], vehiculos: [...anterior.catalogos.vehiculos, ...catalogos.vehiculos] }) : ['Hoja de ruta publicada'];
-      if (anterior && !cambios.length) return { versionPub: h.version_pub, cambios };
+      // Si hay que publicar lo decide la hoja entera; el resumen es solo para "Últimos cambios".
+      if (anterior && JSON.stringify(anterior.hoja) === JSON.stringify(borrador)) return { versionPub: h.version_pub, cambios: [] };
+      let cambios = ['Hoja de ruta publicada'];
+      if (anterior) {
+        cambios = diffHojas(anterior.hoja, borrador, { luces: [...anterior.catalogos.luces, ...catalogos.luces], vehiculos: [...anterior.catalogos.vehiculos, ...catalogos.vehiculos] });
+        if (!cambios.length) cambios = ['Otros cambios en la hoja'];
+      }
       const fecha = ahora();
       db.prepare('UPDATE hojas_ruta SET publicada = ?, version_pub = version_pub + 1, publicada_en = ? WHERE evento_id = ?')
         .run(JSON.stringify({ hoja: borrador, catalogos }), fecha, ev.id);
