@@ -84,9 +84,11 @@ export async function vistaNovedad(id) {
   const n = await api(`/novedades/${id}`);
   const hoy = hoyTexto();
   const accion = (ruta, cuerpo, texto) => async (e) => {
-    e.currentTarget.disabled = true;
+    const boton = e.currentTarget; // después del await, e.currentTarget ya es null
+    boton.disabled = true;
     try { await api(`/novedades/${n.id}/${ruta}`, { metodo: 'POST', cuerpo }); aviso(texto); ir(`#/novedad/${n.id}`); } catch (err) {
-      aviso(err instanceof ErrorApi ? err.message : 'No hay conexión. Probá de nuevo cuando vuelva la señal.'); e.currentTarget.disabled = false;
+      aviso(err instanceof ErrorApi ? err.message : 'No hay conexión. Probá de nuevo cuando vuelva la señal.');
+      boton.disabled = false;
     }
   };
   const botones = [];
@@ -193,7 +195,9 @@ export async function vistaFormularioNovedad(id) {
       if (id) avisos = (await api(`/novedades/${id}`, { metodo: 'PUT', cuerpo })).avisos;
       else ({ id: novId, avisos } = await api('/novedades', { metodo: 'POST', cuerpo }));
     } catch (err) {
-      error.textContent = err instanceof ErrorApi ? err.message : 'No hay conexión. La novedad no se guardó, probá de nuevo.';
+      error.textContent = err instanceof ErrorApi ? err.message : id
+        ? 'Se cortó la conexión mientras se guardaba. Fijate en Novedades si quedó el cambio antes de volver a guardar.'
+        : 'Se cortó la conexión mientras se guardaba. Puede que la novedad haya quedado cargada: fijate en Novedades antes de cargarla de nuevo.';
       boton.disabled = false;
       return;
     }

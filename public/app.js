@@ -439,11 +439,18 @@ async function mostrar() {
       } else vista = detalle;
       pestana = 'agenda';
     } else { vista = await vistaAgenda(); pestana = 'agenda'; }
-    const novedades = pestana ? await api('/novedades').catch(() => null) : null;
     if (miTurno !== turno) return; // llegó otra pantalla mientras esta cargaba
     if (pestana) {
       raiz.classList.add('con-pestanas');
-      raiz.replaceChildren(vista, barraPestanas(pestana, novedades));
+      let barra = barraPestanas(pestana, null);
+      raiz.replaceChildren(vista, barra);
+      // El número de la pestaña llega aparte: la pantalla no espera esta consulta.
+      api('/novedades').then((novedades) => {
+        if (miTurno !== turno) return;
+        const nueva = barraPestanas(pestana, novedades);
+        barra.replaceWith(nueva);
+        barra = nueva;
+      }).catch(() => {});
     } else raiz.replaceChildren(vista);
     window.scrollTo(0, 0);
   } catch (e) {

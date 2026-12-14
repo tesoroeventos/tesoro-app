@@ -88,3 +88,14 @@ test('la persona dada de baja no recibe aviso', async () => {
   }
   assert.equal(whatsapp.enviados.length, 1);
 });
+
+test('los avisos salen en paralelo: con UltraMsg lento no se suma la espera de cada uno', async () => {
+  const { db, ids, nov } = base();
+  const lento = { async enviar() { await new Promise((r) => setTimeout(r, 150)); } };
+  const p3 = Number(db.prepare("INSERT INTO personas (nombre, telefono) VALUES ('Teso', '5491100000009')").run().lastInsertRowid);
+  const desde2 = Date.now();
+  const r2 = await avisarAsignados(db, lento, nov, [ids.nico, ids.facu, p3], { log: silencio });
+  assert.equal(r2.enviados.length, 3);
+  assert.ok(Date.now() - desde2 < 350, `tardó ${Date.now() - desde2} ms`);
+  assert.deepEqual(r2.enviados, ['Nico', 'Facu', 'Teso']);
+});
