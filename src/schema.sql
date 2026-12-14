@@ -108,3 +108,46 @@ CREATE TABLE IF NOT EXISTS gastos (
   pagado_en TEXT,
   creado TEXT NOT NULL
 );
+
+-- Hoja de ruta (etapa 4): borrador y última versión publicada, en JSON.
+CREATE TABLE IF NOT EXISTS hojas_ruta (
+  evento_id INTEGER PRIMARY KEY REFERENCES eventos(id) ON DELETE CASCADE,
+  borrador TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  publicada TEXT,
+  version_pub INTEGER NOT NULL DEFAULT 0,
+  publicada_en TEXT,
+  actualizado TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hoja_cambios (
+  id INTEGER PRIMARY KEY,
+  evento_id INTEGER NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+  fecha TEXT NOT NULL,
+  texto TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hoja_cambios_evento ON hoja_cambios(evento_id, id);
+
+-- Catálogos de la hoja de ruta. Borrar es baja lógica: las hojas que los usan los siguen dibujando.
+CREATE TABLE IF NOT EXISTS tipos_luz (
+  id INTEGER PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  sigla TEXT NOT NULL,
+  color TEXT NOT NULL,
+  activo INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS catalogo_equipos (
+  id INTEGER PRIMARY KEY,
+  categoria TEXT NOT NULL,
+  nombre TEXT NOT NULL,
+  activo INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS vehiculos (
+  id INTEGER PRIMARY KEY,
+  nombre TEXT NOT NULL,
+  patente TEXT,
+  notas TEXT,
+  activo INTEGER NOT NULL DEFAULT 1
+);

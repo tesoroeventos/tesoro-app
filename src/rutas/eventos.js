@@ -15,14 +15,23 @@ function personalDe(db, eventoId, admin) {
   return filas.map((f) => (admin ? f : { id: f.id, nombre: f.nombre }));
 }
 
+// null sin hoja de ruta, 'borrador' o 'publicada'.
+function estadoHoja(db, eventoId) {
+  const f = db.prepare('SELECT publicada IS NOT NULL AS pub FROM hojas_ruta WHERE evento_id = ?').get(eventoId);
+  return f ? (f.pub ? 'publicada' : 'borrador') : null;
+}
+
 export function armarEvento(db, fila, admin) {
+  const hoja = estadoHoja(db, fila.id);
   const ev = {
     id: fila.id, fecha: fila.fecha, estado: fila.estado, tipo: fila.tipo,
     cliente: fila.cliente, lugar: fila.lugar, servicio: fila.servicio, vehiculo: fila.vehiculo,
     observaciones: fila.observaciones, tieneRider: !!fila.rider_archivo,
     personal: personalDe(db, fila.id, admin),
+    tieneHoja: hoja === 'publicada',
   };
   if (admin) {
+    ev.hoja = hoja;
     ev.monto = fila.monto;
     ev.riderNombre = fila.rider_nombre;
     const pr = presupuestoDeEvento(db, fila.id);

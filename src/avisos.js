@@ -9,6 +9,7 @@ function armarMensaje(eventos) {
     if (ev.lugar) msg += `📍 ${ev.lugar}\n`;
     if (ev.servicio) msg += `🔧 ${ev.servicio}\n`;
     if (ev.vehiculo) msg += `🚐 ${ev.vehiculo}\n`;
+    if (ev.conHoja) msg += '🗺️ Tiene hoja de ruta: mirala en la app\n';
     if (i < eventos.length - 1) msg += '─────────\n';
   });
   msg += `\n${LINEA}\n📦 No te olvides de reservar tu equipamiento`;
@@ -16,7 +17,8 @@ function armarMensaje(eventos) {
 }
 
 export function construirResumenes(db, hoy) {
-  const filas = db.prepare(`SELECT p.id AS personaId, p.nombre, p.telefono, e.fecha, e.tipo, e.lugar, e.servicio, e.vehiculo
+  const filas = db.prepare(`SELECT p.id AS personaId, p.nombre, p.telefono, e.fecha, e.tipo, e.lugar, e.servicio, e.vehiculo,
+      EXISTS(SELECT 1 FROM hojas_ruta h WHERE h.evento_id = e.id AND h.publicada IS NOT NULL) AS conHoja
     FROM asignaciones a
     JOIN eventos e ON e.id = a.evento_id
     JOIN personas p ON p.id = a.persona_id
