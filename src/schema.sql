@@ -46,3 +46,23 @@ CREATE TABLE IF NOT EXISTS asignaciones (
   monto INTEGER NOT NULL,
   PRIMARY KEY (evento_id, persona_id)
 );
+CREATE TABLE IF NOT EXISTS novedades (
+  id INTEGER PRIMARY KEY,
+  que TEXT NOT NULL,
+  tipo TEXT NOT NULL CHECK (tipo IN ('Armar', 'Reparar', 'Retirar', 'Otro')),
+  para TEXT,
+  donde TEXT,
+  evento_id INTEGER REFERENCES eventos(id) ON DELETE SET NULL,
+  urgente INTEGER NOT NULL DEFAULT 0,
+  estado TEXT NOT NULL DEFAULT 'Pendiente' CHECK (estado IN ('Pendiente', 'Hecha', 'Cerrada')),
+  foto_archivo TEXT,
+  hecha_por INTEGER REFERENCES personas(id),
+  hecha_en TEXT,
+  creada TEXT NOT NULL,
+  actualizada TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS novedad_asignados (
+  novedad_id INTEGER NOT NULL REFERENCES novedades(id) ON DELETE CASCADE,
+  persona_id INTEGER NOT NULL REFERENCES personas(id),
+  PRIMARY KEY (novedad_id, persona_id)
+);

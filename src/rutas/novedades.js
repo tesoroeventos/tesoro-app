@@ -1,0 +1,121 @@
+import { Router } from 'express';
+import { requiereEquipo, requiereAdmin } from '../auth.js';
+import { esFechaValida } from '../fechas.js';
+
+export const TIPOS = ['Armar', 'Reparar', 'Retirar', 'Otro'];
+const SIN_AVISOS = () => ({ enviados: [], sinAviso: [] });
+const VENTANA_CERRADAS_MS = 60 * 24 * 60 * 60 * 1000;
+
+export function armarNovedad(db, f) {
+  const ev = f.evento_id ? db.prepare('SELECT id, tipo, fecha FROM eventos WHERE id = ?').get(f.evento_id) : null;
+  const hecha = f.hecha_por ? db.prepare('SELECT id, nombre FROM personas WHERE id = ?').get(f.hecha_por) : null;
+  return {
+    id: f.id, que: f.que, tipo: f.tipo, para: f.para, donde: f.donde, urgente: !!f.urgente, estado: f.estado,
+    evento: ev ? { id: ev.id, tipo: ev.tipo, fecha: ev.fecha } : null,
+    tieneFoto: !!f.foto_archivo,
+    asignados: db.prepare(`SELECT p.id, p.nombre FROM novedad_asignados a JOIN personas p ON p.id = a.persona_id
+      WHERE a.novedad_id = ? ORDER BY p.nombre COLLATE NOCASE`).all(f.id),
+    hechaPor: hecha || null,
+  };
+}
+
+export function asignadosDe(db, novedadId) {
+  return db.prepare('SELECT persona_id FROM novedad_asignados WHERE novedad_id = ?').all(novedadId).map((r) => r.persona_id);
+}
+
+function validar(db, body, idNovedad) {
+  const que = String(body.que ?? '').trim();
+  if (!que) return { error: 'Falta qué hay que hacer' };
+  if (!TIPOS.includes(body.tipo)) return { error: 'El tipo no es válido' };
+  let para = null;
+  if (body.para != null && body.para !== '') {
+    if (!esFechaValida(body.para)) return { error: 'La fecha no es válida' };
+    para = body.para;
+  }
+  let eventoId = null;
+  if (body.evento_id != null && body.evento_id !== '') {
+    eventoId = Number(body.evento_id);
+    if (!db.prepare('SELECT 1 FROM eventos WHERE id = ?').get(eventoId)) return { error: 'Ese evento no existe' };
+  }
+  const yaEstaban = new Set(idNovedad ? asignadosDe(db, idNovedad) : []);
+  const asignados = [];
+  for (const valor of Array.isArray(body.asignados) ? body.asignados : []) {
+    const pid = Number(valor);
+    if (asignados.includes(pid)) continue;
+    const p = db.prepare('SELECT id, nombre, activo FROM personas WHERE id = ?').get(pid);
+    if (!p) return { error: 'Una de las personas no existe' };
+    if (!p.activo && !yaEstaban.has(p.id)) return { error: `${p.nombre} está dada de baja` };
+    asignados.push(p.id);
+  }
+  const donde = body.donde == null ? null : String(body.donde).trim() || null;
+  return { datos: { que, tipo: body.tipo, para, donde, evento_id: eventoId, urgente: body.urgente ? 1 : 0 }, asignados, nuevos: asignados.filter((id) => !yaEstaban.has(id)) };
+}
+
+function guardarAsignados(db, id, asignados) {
+  db.prepare('DELETE FROM novedad_asignados WHERE novedad_id = ?').run(id);
+  const ins = db.prepare('INSERT INTO novedad_asignados (novedad_id, persona_id) VALUES (?, ?)');
+  for (const pid of asignados) ins.run(id, pid);
+}
+
+export function rutasNovedades({ alAsignar = async () => SIN_AVISOS() } = {}) {
+  const r = Router();
+
+  r.get('/novedades', requiereEquipo, (req, res) => {
+    const db = req.app.locals.db;
+    const cerradas = req.query.cerradas === '1';
+    if (cerradas && req.sesion.rol !== 'admin') return res.json([]);
+    const filas = cerradas
+      ? db.prepare("SELECT * FROM novedades WHERE estado = 'Cerrada' AND actualizada >= ? ORDER BY actualizada DESC").all(new Date(Date.now() - VENTANA_CERRADAS_MS).toISOString())
+      : db.prepare(`SELECT * FROM novedades WHERE estado != 'Cerrada'
+          ORDER BY urgente DESC, CASE estado WHEN 'Pendiente' THEN 0 ELSE 1 END, para IS NULL, para, id`).all();
+    res.json(filas.map((f) => armarNovedad(db, f)));
+  });
+
+  r.get('/novedades/:id', requiereEquipo, (req, res) => {
+    const db = req.app.locals.db;
+    const f = db.prepare('SELECT * FROM novedades WHERE id = ?').get(Number(req.params.id));
+    if (!f) return res.status(404).json({ error: 'No existe esa novedad' });
+    res.json(armarNovedad(db, f));
+  });
+
+  r.post('/novedades', requiereAdmin, async (req, res) => {
+    const db = req.app.locals.db;
+    const { error, datos, asignados } = validar(db, req.body ?? {}, null);
+    if (error) return res.status(400).json({ error });
+    const ahora = new Date().toISOString();
+    const id = db.transaction(() => {
+      const info = db.prepare(`INSERT INTO novedades (que, tipo, para, donde, evento_id, urgente, creada, actualizada)
+        VALUES (@que, @tipo, @para, @donde, @evento_id, @urgente, @ahora, @ahora)`).run({ ...datos, ahora });
+      const nuevo = Number(info.lastInsertRowid);
+      guardarAsignados(db, nuevo, asignados);
+      return nuevo;
+    })();
+    const avisos = await alAsignar(req.app, id, asignados);
+    res.status(201).json({ id, avisos });
+  });
+
+  r.put('/novedades/:id', requiereAdmin, async (req, res) => {
+    const db = req.app.locals.db;
+    const id = Number(req.params.id);
+    if (!db.prepare('SELECT 1 FROM novedades WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe esa novedad' });
+    const { error, datos, asignados, nuevos } = validar(db, req.body ?? {}, id);
+    if (error) return res.status(400).json({ error });
+    db.transaction(() => {
+      db.prepare(`UPDATE novedades SET que = @que, tipo = @tipo, para = @para, donde = @donde, evento_id = @evento_id,
+        urgente = @urgente, actualizada = @ahora WHERE id = @id`).run({ ...datos, id, ahora: new Date().toISOString() });
+      guardarAsignados(db, id, asignados);
+    })();
+    const avisos = await alAsignar(req.app, id, nuevos);
+    res.json({ avisos });
+  });
+
+  r.delete('/novedades/:id', requiereAdmin, (req, res) => {
+    const db = req.app.locals.db;
+    const f = db.prepare('SELECT id FROM novedades WHERE id = ?').get(Number(req.params.id));
+    if (!f) return res.status(404).json({ error: 'No existe esa novedad' });
+    db.prepare('DELETE FROM novedades WHERE id = ?').run(f.id);
+    res.status(204).end();
+  });
+
+  return r;
+}
