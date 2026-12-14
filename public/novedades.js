@@ -14,10 +14,10 @@ export function contarParaMi(novedades) {
     : novedades.filter((n) => n.estado === 'Pendiente' && esMia(n)).length;
 }
 
-// datos: { novedades, finanzas } para las burbujas; finanzas es la lista de gastos para aprobar.
+// datos: { novedades, finanzas } para las burbujas; finanzas es cuántas cosas esperan (eventos para cargar pagos + gastos para aprobar).
 export function barraPestanas(activa, datos) {
   const cuenta = contarParaMi(datos?.novedades);
-  const gastos = datos?.finanzas?.length ?? 0;
+  const gastos = datos?.finanzas ?? 0;
   const pestana = (id, href, texto, nombreIcono, extra) => el('a', { class: 'pestana', href, 'aria-current': activa === id ? 'page' : null },
     icono(nombreIcono), el('span', {}, texto), extra);
   const burbuja = (n, etiqueta) => (n ? el('span', { class: 'burbuja', 'aria-label': etiqueta }, String(n)) : null);
@@ -25,7 +25,7 @@ export function barraPestanas(activa, datos) {
     pestana('agenda', '#/', 'Agenda', 'calendario'),
     pestana('novedades', '#/novedades', 'Novedades', 'lista', burbuja(cuenta, esSocio() ? `${cuenta} para cerrar` : `${cuenta} pendientes`)),
     esSocio() ? pestana('presupuestos', '#/presupuestos', 'Presupuestos', 'hoja') : null,
-    esSocio() ? pestana('finanzas', '#/finanzas', 'Finanzas', 'plata', burbuja(gastos, `${gastos} gastos para aprobar`)) : null);
+    esSocio() ? pestana('finanzas', '#/finanzas', 'Finanzas', 'plata', burbuja(gastos, `${gastos} cosas para revisar`)) : null);
 }
 
 function lineaFecha(n, hoy) {

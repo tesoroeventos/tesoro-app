@@ -68,6 +68,10 @@ with sync_playwright() as p:
     check('queda Confirmado', 'Confirmado' in pg.inner_text('.detalle'))
     pg.click('text=Ver el evento'); pg.wait_for_selector('.datos')
     check('evento con el monto', '$ 1.100.000' in pg.inner_text('.datos') and 'Cumpleaños de 50' in pg.inner_text('h1'))
+    pg.click('text=Editar evento'); pg.wait_for_selector('form')
+    check('monto de solo lectura en el evento', pg.locator('input[name=monto]').count() == 0 and 'Lo pone el presupuesto 00160' in pg.inner_text('form'))
+    pg.click('button:text-is("Guardar")'); pg.wait_for_selector('.datos')
+    check('guardar el evento no toca el monto', '$ 1.100.000' in pg.inner_text('.datos'))
     pg.click('.pestana:has-text("Agenda")'); pg.wait_for_selector('.evento')
     check('aparece en la agenda', 'Cumpleaños de 50' in pg.inner_text('#app'))
 

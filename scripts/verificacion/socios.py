@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.click('[aria-label="Menú"]'); pg.click('text=Ajustes'); pg.wait_for_selector('.persona')
     pg.click('button:text-is("Agregar persona")')
     d = pg.locator('dialog')
-    d.locator('label:has-text("Nombre") input').fill('Valen'); d.locator('label:has-text("Tarifa") input').fill('30000')
+    d.locator('label:has-text("Nombre") input').fill('Valen');
     d.locator('label:has-text("WhatsApp") input').fill('+54 9 3487 11-2233'); d.locator('button:text-is("Agregar")').click()
     pg.wait_for_selector('.persona:has-text("Valen")')
     pg.click('.persona:has-text("Lean")'); d.locator('label:has-text("Activa") input').uncheck(); d.locator('button:text-is("Guardar")').click()
@@ -37,11 +37,10 @@ with sync_playwright() as p:
     print('opciones para asignar:', opciones)
     pg.select_option('select[aria-label="Agregar persona"]', label='Nico'); pg.select_option('select[aria-label="Agregar persona"]', label='Facu')
     pg.select_option('select[aria-label="Agregar persona"]', label='Matias')
-    m = pg.locator('input[aria-label="Monto de Nico"]'); m.click(); m.fill('40000'); pg.locator('input[name=tipo]').click()
     pg.set_input_files('input[type=file]', files=[{'name': 'rider año.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 x'}])
     pg.wait_for_timeout(200); pg.screenshot(path='/home/claude/verif/s3-form.png', full_page=True)
     pg.click('button:text-is("Guardar")'); pg.wait_for_selector('.detalle')
-    t = pg.inner_text('#app'); print('detalle:', 'Nico, $ 40.000' in t, 'Facu, $ 30.000' in t, '$ 500.000' in t, 'rider año.pdf' in t)
+    t = pg.inner_text('#app'); print('detalle:', 'Nico' in t, 'Facu' in t, '$ 500.000' in t, 'rider año.pdf' in t)
     pg.screenshot(path='/home/claude/verif/s4-detalle.png', full_page=True)
     # Editar: quitar rider y borrar evento
     pg.click('text=Editar evento'); pg.wait_for_selector('form'); pg.click('button[aria-label="Quitar el rider"]')

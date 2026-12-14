@@ -3,6 +3,8 @@ import { leerMonto, pesos } from './montos.js';
 import { etiquetaDia, hoyTexto } from './fechas-app.js';
 import { guardado, sesion, esSocio, el, icono, aviso, ErrorApi, api, ir, abrirDialogo, cerrarDialogo, confirmar } from './base.js';
 import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } from './novedades.js';
+import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda } from './finanzas.js';
+import { seccionMisGastos } from './gastos.js';
 import { vistaPresupuestos, vistaFormularioPresupuesto, vistaDocumentoPresupuesto, vistaAjustesPresupuestos } from './presupuestos.js';
 
 const raiz = document.getElementById('app');
@@ -104,7 +106,8 @@ async function pantallaNombre() {
 let verPasados = false;
 
 async function traerAgenda() {
-  const ruta = verPasados && esSocio() ? '/eventos?desde=2000-01-01' : '/eventos';
+  // El equipo puede mirar las últimas dos semanas para cargar gastos de un evento que ya pasó.
+  const ruta = !verPasados ? '/eventos' : esSocio() ? '/eventos?desde=2000-01-01' : `/eventos?desde=${hoyTexto(new Date(Date.now() - 14 * 864e5))}`;
   try {
     const eventos = await api(ruta);
     if (!verPasados) guardado.escribir('agenda', JSON.stringify({ cuando: new Date().toISOString(), eventos }));
@@ -171,6 +174,7 @@ async function vistaAgenda(actualId = null) {
     partes.push(el('button', { class: 'enlace', onclick: () => { verPasados = !verPasados; mostrar(); } }, verPasados ? 'Ocultar los eventos pasados' : 'Ver también los eventos pasados'));
     partes.push(el('a', { class: 'boton primario flotante', href: '#/evento/nuevo' }, icono('mas'), 'Cargar evento'));
   }
+  else partes.push(el('button', { class: 'enlace', onclick: () => { verPasados = !verPasados; mostrar(); } }, verPasados ? 'Ocultar los eventos que ya pasaron' : 'Ver los eventos de las últimas dos semanas'));
   return el('section', { class: 'agenda', style: esSocio() ? 'padding-bottom: 88px' : null }, partes);
 }
 
@@ -201,6 +205,7 @@ async function vistaDetalle(id) {
   const mio = esMio(ev);
   const datos = [['Cliente', ev.cliente], ['Lugar', ev.lugar], ['Servicio', ev.servicio], ['Vehículo', ev.vehiculo], ['Notas', ev.observaciones]];
   if (esSocio()) datos.push(['Monto', ev.monto == null ? 'Falta cargar' : pesos(ev.monto)]);
+  const gastos = mio && !esSocio() ? await seccionMisGastos(ev, () => ir(location.hash)) : null;
   const botonRider = ev.tieneRider ? el('button', { class: 'boton primario ancho', onclick: (e) => bajarRider(ev.id, e.currentTarget) }, icono('bajar'), 'Bajar rider') : null;
   return el('section', { class: 'detalle' },
     el('a', { class: 'volver', href: '#/' }, icono('atras'), 'Agenda'),
@@ -217,7 +222,9 @@ async function vistaDetalle(id) {
       ev.tieneRider && esSocio() && ev.riderNombre ? el('p', { class: 'archivo' }, ev.riderNombre) : null,
       botonRider,
       !ev.tieneRider ? el('p', { class: 'archivo' }, 'Este evento todavía no tiene rider.') : null,
+      esSocio() && ev.estado !== 'Cancelado' ? el('a', { class: 'boton suave ancho', href: `#/finanzas/evento/${ev.id}` }, icono('plata'), 'Finanzas del evento') : null,
       esSocio() ? el('a', { class: 'boton borde ancho', href: `#/evento/${ev.id}/editar` }, 'Editar evento') : null),
+    gastos,
   );
 }
 
@@ -226,7 +233,7 @@ async function vistaFormulario(id) {
   const [personas, ev] = await Promise.all([api('/personas'), id ? api(`/eventos/${id}`) : null]);
   const activas = personas.filter((p) => p.activo);
   const porId = new Map(personas.map((p) => [p.id, p]));
-  let personal = ev ? ev.personal.map((p) => ({ id: p.id, monto: p.monto })) : [];
+  let personal = ev ? ev.personal.map((p) => ({ id: p.id })) : [];
   let archivoNuevo = null;
   let quitarRider = false;
   const error = el('p', { class: 'error', role: 'alert' });
@@ -239,17 +246,14 @@ async function vistaFormulario(id) {
   const listaPersonal = el('div');
   const selector = el('select', { 'aria-label': 'Agregar persona', onchange: () => {
     const pid = Number(selector.value);
-    if (pid) { personal.push({ id: pid, monto: porId.get(pid).tarifa }); pintarPersonal(); }
+    if (pid) { personal.push({ id: pid }); pintarPersonal(); }
   } });
   function pintarPersonal() {
     listaPersonal.replaceChildren(...personal.map((item) => {
       const p = porId.get(item.id);
       const quitar = el('button', { type: 'button', class: 'quitar', 'aria-label': `Quitar a ${p.nombre}`, onclick: () => { personal = personal.filter((x) => x !== item); pintarPersonal(); } }, icono('cruz'));
-      if (p.es_socio) return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre), el('span', { class: 'socio' }, 'Socio, va por el 50/50'), quitar);
-      const input = el('input', { inputmode: 'numeric', 'aria-label': `Monto de ${p.nombre}`, value: item.monto == null ? '' : pesos(item.monto),
-        onfocus: (e) => { e.target.value = item.monto ?? ''; },
-        onblur: (e) => { item.monto = leerMonto(e.target.value); if (!Number.isNaN(item.monto)) e.target.value = item.monto == null ? '' : pesos(item.monto); } });
-      return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre, p.activo ? '' : ' (de baja)'), input, quitar);
+      return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre, p.activo ? '' : ' (de baja)'),
+        p.es_socio ? el('span', { class: 'socio' }, 'Socio, va por el 50/50') : null, quitar);
     }));
     const usados = new Set(personal.map((x) => x.id));
     selector.replaceChildren(el('option', { value: '' }, 'Agregar persona…'), ...activas.filter((p) => !usados.has(p.id)).map((p) => el('option', { value: p.id }, p.nombre)));
@@ -278,12 +282,10 @@ async function vistaFormulario(id) {
     const cuerpo = {
       fecha: f.get('fecha'), estado: f.get('estado'), tipo: f.get('tipo'), cliente: f.get('cliente'), lugar: f.get('lugar'),
       servicio: f.get('servicio'), vehiculo: f.get('vehiculo'), observaciones: f.get('observaciones'),
-      monto: leerMonto(f.get('monto')),
-      personal: personal.map((x) => ({ persona_id: x.id, monto: x.monto })),
+      monto: ev?.presupuesto ? null : leerMonto(f.get('monto')),
+      personal: personal.map((x) => ({ persona_id: x.id })),
     };
     if (Number.isNaN(cuerpo.monto)) { error.textContent = 'El monto del evento va sin centavos, por ejemplo 900.000.'; return; }
-    const malo = personal.find((x) => Number.isNaN(x.monto));
-    if (malo) { error.textContent = `El monto de ${porId.get(malo.id).nombre} va sin centavos, por ejemplo 30.000.`; return; }
     if (archivoNuevo && archivoNuevo.size > 15 * 1024 * 1024) { error.textContent = 'El rider pesa más de 15 MB. Probá con uno más liviano.'; return; }
     const boton = form.querySelector('button[type="submit"]');
     boton.disabled = true;
@@ -323,9 +325,12 @@ async function vistaFormulario(id) {
     el('div', { class: 'fila-campos' }, campo('Cliente', 'cliente', ev?.cliente), campo('Lugar', 'lugar', ev?.lugar)),
     el('div', { class: 'fila-campos' }, campo('Servicio', 'servicio', ev?.servicio), campo('Vehículo', 'vehiculo', ev?.vehiculo)),
     el('label', { class: 'campo' }, 'Notas para el equipo', observaciones),
-    campo('Monto del evento', 'monto', ev?.monto == null ? '' : pesos(ev.monto), { inputmode: 'numeric', placeholder: 'Si no tiene presupuesto, cargalo a mano',
-      onblur: (e) => { const m = leerMonto(e.target.value); if (!Number.isNaN(m)) e.target.value = m == null ? '' : pesos(m); } }),
-    el('p', { class: 'nota' }, icono('candado'), 'El monto solo lo ven ustedes dos.'),
+    ev?.presupuesto
+      ? el('div', { class: 'linea-plata' }, el('span', {}, 'Monto del evento', el('small', {}, 'Lo pone el ', el('a', { href: `#/presupuesto/${ev.presupuesto.id}` }, `presupuesto ${String(ev.presupuesto.numero).padStart(5, '0')}`))),
+        el('strong', {}, ev.monto == null ? 'Sin monto' : pesos(ev.monto)))
+      : campo('Monto del evento', 'monto', ev?.monto == null ? '' : pesos(ev.monto), { inputmode: 'numeric', placeholder: 'Si no tiene presupuesto, cargalo a mano',
+        onblur: (e) => { const m = leerMonto(e.target.value); if (!Number.isNaN(m)) e.target.value = m == null ? '' : pesos(m); } }),
+    el('p', { class: 'nota' }, icono('candado'), 'El monto solo lo ven ustedes dos. Lo que cobra cada uno se carga en Finanzas después del evento.'),
     el('h2', { class: 'seccion', style: 'font-size: 20px; margin: 8px 0 0' }, 'Personal'),
     listaPersonal,
     el('label', { class: 'campo' }, selector),
@@ -356,7 +361,6 @@ function dialogoPin() {
 function dialogoPersona(p, alGuardar) {
   const nombre = el('input', { value: p?.nombre ?? '', required: true, autocapitalize: 'words' });
   const telefono = el('input', { value: p?.telefono ?? '', inputmode: 'tel', placeholder: '549 3487 …' });
-  const tarifa = el('input', { value: p ? String(p.tarifa) : '', inputmode: 'numeric', placeholder: '30000' });
   const socio = el('input', { type: 'checkbox', checked: !!p?.es_socio });
   const activa = el('input', { type: 'checkbox', checked: p ? !!p.activo : true });
   const error = el('p', { class: 'error', role: 'alert' });
@@ -365,16 +369,13 @@ function dialogoPersona(p, alGuardar) {
     el('div', { class: 'formulario' },
       el('label', { class: 'campo' }, 'Nombre', nombre),
       el('label', { class: 'campo' }, 'WhatsApp (con 549 y la característica)', telefono),
-      el('label', { class: 'campo' }, 'Tarifa por evento', tarifa),
       el('label', { class: 'casilla' }, socio, 'Es socio (cobra por el 50/50)'),
       p ? el('label', { class: 'casilla' }, activa, 'Activa (aparece para asignar y recibe avisos)') : null),
     error,
     el('div', { class: 'botones' },
       el('button', { class: 'boton suave chico', onclick: cerrarDialogo }, 'Cancelar'),
       el('button', { class: 'boton primario chico', onclick: async () => {
-        const t = leerMonto(tarifa.value);
-        if (Number.isNaN(t)) { error.textContent = 'La tarifa va sin centavos, por ejemplo 30.000.'; return; }
-        const cuerpo = { nombre: nombre.value, telefono: telefono.value, tarifa: t ?? 0, es_socio: socio.checked ? 1 : 0 };
+        const cuerpo = { nombre: nombre.value, telefono: telefono.value, es_socio: socio.checked ? 1 : 0 };
         if (p) cuerpo.activo = activa.checked ? 1 : 0;
         try {
           if (p) await api(`/personas/${p.id}`, { metodo: 'PUT', cuerpo });
@@ -402,7 +403,7 @@ async function vistaAjustes() {
       el('button', { class: 'boton primario chico', onclick: () => dialogoPersona(null, recargar) }, 'Agregar persona')),
     personas.length ? personas.map((p) => el('button', { class: `persona${p.activo ? '' : ' baja'}`, onclick: () => dialogoPersona(p, recargar) },
       el('span', {}, el('span', { class: 'nom' }, p.nombre),
-        el('span', { class: 'sub' }, !p.activo ? 'No aparece para asignar' : `${p.es_socio ? 'Cobra por el 50/50' : `Tarifa ${pesos(p.tarifa)}`}${p.telefono ? '' : ', sin WhatsApp'}`)),
+        el('span', { class: 'sub' }, !p.activo ? 'No aparece para asignar' : `${p.es_socio ? 'Cobra por el 50/50' : 'Equipo'}${p.telefono ? '' : ', sin WhatsApp'}`)),
       !p.activo ? el('span', { class: 'etiqueta baja' }, 'De baja') : p.es_socio ? el('span', { class: 'etiqueta socio' }, 'Socio') : null))
       : el('p', { class: 'vacio' }, 'Todavía no hay nadie. Agregá a las personas del equipo para poder asignarlas.'),
   );
@@ -430,6 +431,12 @@ async function mostrar() {
     else if (!esSocio() && !sesion.personaId) { ir('#/nombre'); return; }
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);
+    else if (hash === '#/finanzas' && esSocio()) { vista = await vistaFinanzas(); pestana = 'finanzas'; }
+    else if (hash === '#/finanzas/pagos' && esSocio()) { vista = await vistaParaCargar(); pestana = 'finanzas'; }
+    else if (hash === '#/finanzas/gastos' && esSocio()) { vista = await vistaGastosPendientes(); pestana = 'finanzas'; }
+    else if (hash === '#/finanzas/deudas' && esSocio()) { vista = await vistaDeudas(); pestana = 'finanzas'; }
+    else if ((m = hash.match(/^#\/finanzas\/deuda\/(\d+)$/)) && esSocio()) { vista = await vistaDeuda(Number(m[1])); pestana = 'finanzas'; }
+    else if ((m = hash.match(/^#\/finanzas\/evento\/(\d+)$/)) && esSocio()) { vista = await vistaEventoFinanzas(Number(m[1])); pestana = 'finanzas'; }
     else if (hash === '#/presupuestos' && esSocio()) { vista = await vistaPresupuestos(); pestana = 'presupuestos'; }
     else if (hash === '#/presupuestos/ajustes' && esSocio()) vista = await vistaAjustesPresupuestos();
     else if (hash === '#/presupuesto/nuevo' && esSocio()) vista = await vistaFormularioPresupuesto(null);
@@ -454,9 +461,10 @@ async function mostrar() {
       let barra = barraPestanas(pestana, null);
       raiz.replaceChildren(vista, barra);
       // Los números de las pestañas llegan aparte: la pantalla no espera estas consultas.
-      Promise.allSettled([api('/novedades'), esSocio() ? api('/finanzas/gastos-pendientes') : null]).then(([nov, fin]) => {
+      Promise.allSettled([api('/novedades'), esSocio() ? api('/finanzas/gastos-pendientes') : null, esSocio() ? api('/finanzas/para-cargar') : null]).then(([nov, gas, car]) => {
         if (miTurno !== turno) return;
-        const nueva = barraPestanas(pestana, { novedades: nov.value ?? null, finanzas: fin.value ?? null });
+        const finanzas = (gas.value?.length ?? 0) + (car.value?.length ?? 0);
+        const nueva = barraPestanas(pestana, { novedades: nov.value ?? null, finanzas });
         barra.replaceWith(nueva);
         barra = nueva;
       });

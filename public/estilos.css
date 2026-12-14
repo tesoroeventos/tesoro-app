@@ -206,6 +206,56 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .opciones-evento { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; margin: 10px 0; }
 .doc-fuera { position: fixed; left: -10000px; top: 0; }
 
+/* Finanzas y gastos */
+.selector-mes { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
+.selector-mes span { font-family: var(--titulo); font-weight: 600; font-size: 22px; }
+.resumen-mes { background: var(--tablero); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 4px; }
+.resumen-etiqueta { font-size: 14px; color: var(--niebla); }
+.resumen-ganancia { font-family: var(--titulo); font-weight: 700; font-size: 46px; color: var(--lima); line-height: 1.05; }
+.socios-mes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 4px; padding-bottom: 14px; border-bottom: 1px solid var(--linea); }
+.socios-mes div, .dato-mes { display: flex; flex-direction: column; gap: 2px; }
+.socios-mes span, .dato-mes span { font-size: 13px; color: var(--niebla); }
+.socios-mes strong { font-family: var(--titulo); font-weight: 700; font-size: 26px; }
+.datos-mes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; margin: 10px 0 6px; }
+.dato-mes strong { font-family: var(--titulo); font-weight: 600; font-size: 21px; color: var(--tiza-2); }
+.accesos { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.acceso { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--linea); text-decoration: none; color: var(--tiza); }
+.acceso-titulo { display: block; font-size: 17px; font-weight: 600; }
+.acceso-detalle { display: block; font-size: 14px; color: var(--niebla); }
+.acceso-numero { min-width: 32px; height: 32px; padding: 0 9px; border-radius: 999px; background: var(--lima); color: var(--sobre-lima); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.acceso-ok { color: var(--niebla); }
+.estado.cobro-Cobrado { color: #7FD38A; }
+.estado.cobro-Parcial { color: var(--pendiente); }
+.estado.cobro-No-cobrado { color: var(--tentativo); }
+.estado.cobro-Falta-monto { color: var(--cancelado); }
+.linea-plata { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--linea-suave); }
+.linea-plata > span:first-child { font-size: 17px; font-weight: 500; }
+.linea-plata small, .persona-fila small.pagado { display: block; font-size: 13px; font-weight: 400; color: var(--niebla); }
+.linea-plata strong { font-family: var(--titulo); font-weight: 700; font-size: 24px; }
+.con-boton { display: flex; gap: 8px; align-items: center; }
+.con-boton input { width: 130px; min-height: 40px; text-align: right; padding: 0 10px; border: 1px solid var(--linea); border-radius: 8px; background: var(--tablero); color: var(--tiza); font-size: 16px; }
+.alta-cobro { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.alta-cobro input { min-height: 44px; padding: 0 10px; border: 1px solid var(--linea); border-radius: 10px; background: var(--tablero); color: var(--tiza); font-size: 16px; width: 100%; min-width: 0; }
+.gasto-fila { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--linea-suave); }
+.gasto-cuerpo { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.gasto-concepto { font-size: 17px; font-weight: 500; }
+.gasto-linea { font-size: 14px; color: var(--niebla); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; text-decoration: none; }
+.gasto-fila .monto { padding-top: 1px; white-space: nowrap; }
+.monto.tachado { text-decoration: line-through; color: var(--niebla); }
+.botones-gasto { display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+.chico-enlace { font-size: 14px; padding: 0; }
+.estado.gasto-Pendiente { color: var(--pendiente); }
+.estado.gasto-Aprobado { color: var(--confirmado); }
+.estado.gasto-Rechazado { color: var(--cancelado); }
+.cuenta { background: var(--tablero); border-radius: 14px; padding: 6px 16px 12px; }
+.cuenta-linea { display: flex; justify-content: space-between; padding: 8px 0; font-size: 16px; color: var(--tiza-2); }
+.cuenta-linea span:last-child { font-family: var(--titulo); font-weight: 600; font-size: 20px; }
+.cuenta-linea.total { border-top: 1px solid var(--linea); margin-top: 4px; color: var(--tiza); font-weight: 600; }
+.cuenta-linea.total span:last-child { color: var(--lima); font-size: 28px; font-weight: 700; }
+.cuenta-linea.socio { padding: 4px 0; }
+.tarjeta-titulo { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--tiza); }
+.tarjeta-titulo .lugar { font-size: 15px; color: var(--tiza-2); }
+
 /* Documento del presupuesto (A4 a 794 px). Medidas fijas: no depende del tamaño de la pantalla. */
 .hoja { width: 794px; min-height: 1123px; background: #FFFFFF; color: #0F1A2E; font-family: var(--texto); display: flex; flex-direction: column; }
 .dp-cabeza { background: #0F1A2E; padding: 32px 56px 28px; display: flex; justify-content: space-between; align-items: center; }
