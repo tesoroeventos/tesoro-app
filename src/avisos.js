@@ -22,7 +22,7 @@ export function construirResumenes(db, hoy) {
     FROM asignaciones a
     JOIN eventos e ON e.id = a.evento_id
     JOIN personas p ON p.id = a.persona_id
-    WHERE e.fecha >= ? AND e.fecha <= ? AND e.estado != 'Cancelado'
+    WHERE e.fecha >= ? AND e.fecha <= ? AND e.estado != 'Cancelado' AND (e.origen IS NULL OR e.origen != 'finanzas-2026')
       AND p.activo = 1 AND p.telefono IS NOT NULL AND p.telefono != ''
     ORDER BY p.nombre COLLATE NOCASE, e.fecha, e.id`).all(hoy, domingoDeSemana(hoy));
   const porPersona = new Map();

@@ -114,6 +114,8 @@ function subidaRider(archivosDir) {
   }).single('archivo');
 }
 
+import { frenarHistoria, esHistoria, SIN_HISTORIA } from '../historia.js';
+
 export function rutasEventos() {
   const r = Router();
 
@@ -121,14 +123,14 @@ export function rutasEventos() {
     const db = req.app.locals.db;
     const desde = esFechaValida(req.query.desde) ? req.query.desde : hoyAR();
     const hasta = esFechaValida(req.query.hasta) ? req.query.hasta : '9999-12-31';
-    const filas = db.prepare('SELECT * FROM eventos WHERE fecha >= ? AND fecha <= ? ORDER BY fecha, id').all(desde, hasta);
+    const filas = db.prepare(`SELECT * FROM eventos e WHERE fecha >= ? AND fecha <= ? AND ${SIN_HISTORIA} ORDER BY fecha, id`).all(desde, hasta);
     res.json(filas.map((f) => armarEvento(db, f, req.sesion.rol === 'admin')));
   });
 
   r.get('/eventos/:id', requiereEquipo, (req, res) => {
     const db = req.app.locals.db;
     const fila = db.prepare('SELECT * FROM eventos WHERE id = ?').get(Number(req.params.id));
-    if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
+    if (!fila || (esHistoria(fila) && req.sesion.rol !== 'admin')) return res.status(404).json({ error: 'No existe ese evento' });
     res.json(armarEvento(db, fila, req.sesion.rol === 'admin'));
   });
 
@@ -147,7 +149,7 @@ export function rutasEventos() {
     res.status(201).json({ id });
   });
 
-  r.put('/eventos/:id', requiereAdmin, (req, res) => {
+  r.put('/eventos/:id', requiereAdmin, frenarHistoria, (req, res) => {
     const db = req.app.locals.db;
     const id = Number(req.params.id);
     if (!db.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
@@ -173,7 +175,7 @@ export function rutasEventos() {
     res.status(204).end();
   });
 
-  r.delete('/eventos/:id', requiereAdmin, (req, res) => {
+  r.delete('/eventos/:id', requiereAdmin, frenarHistoria, (req, res) => {
     const db = req.app.locals.db;
     const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
     if (!fila) return res.status(404).json({ error: 'No existe ese evento' });
@@ -186,7 +188,7 @@ export function rutasEventos() {
     res.status(204).end();
   });
 
-  r.put('/eventos/:id/rider', requiereAdmin, (req, res) => {
+  r.put('/eventos/:id/rider', requiereAdmin, frenarHistoria, (req, res) => {
     const db = req.app.locals.db;
     const archivosDir = req.app.locals.archivosDir;
     const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
@@ -210,7 +212,7 @@ export function rutasEventos() {
     res.download(resolve(req.app.locals.archivosDir, fila.rider_archivo), fila.rider_nombre || 'rider');
   });
 
-  r.delete('/eventos/:id/rider', requiereAdmin, (req, res) => {
+  r.delete('/eventos/:id/rider', requiereAdmin, frenarHistoria, (req, res) => {
     const db = req.app.locals.db;
     const fila = db.prepare('SELECT rider_archivo FROM eventos WHERE id = ?').get(Number(req.params.id));
     if (!fila) return res.status(404).json({ error: 'No existe ese evento' });

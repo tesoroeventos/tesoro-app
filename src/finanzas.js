@@ -14,7 +14,7 @@ const socios = (db) => db.prepare('SELECT id, nombre FROM personas WHERE es_soci
 const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + (f(x) ?? 0), 0);
 
 export function cuentaEvento(db, eventoId) {
-  const e = db.prepare('SELECT id, fecha, tipo, lugar, cliente, estado, monto FROM eventos WHERE id = ?').get(eventoId);
+  const e = db.prepare('SELECT id, fecha, tipo, lugar, cliente, estado, monto, origen FROM eventos WHERE id = ?').get(eventoId);
   if (!e) return null;
   const personal = db.prepare(`SELECT p.id personaId, p.nombre, p.es_socio esSocio, a.monto, a.pagado_en pagadoEn
     FROM asignaciones a JOIN personas p ON p.id = a.persona_id WHERE a.evento_id = ? ORDER BY p.nombre COLLATE NOCASE`).all(eventoId)
@@ -39,12 +39,20 @@ export function cuentaEvento(db, eventoId) {
     eventoId: e.id, fecha: e.fecha, tipo: e.tipo, lugar: e.lugar, cliente: e.cliente, estado: e.estado, monto: e.monto,
     cobrado, estadoCobro, cobros, personal, gastos, totalPersonal, totalGastos, ganancia, porSocio,
     faltanMontos: personal.some((p) => !p.esSocio && p.monto == null),
+    historia: e.origen === 'finanzas-2026',
   };
 }
 
 export function eventosEnFinanzas(db, mes, hoy) {
   return db.prepare(`SELECT e.id FROM eventos e WHERE ${EN_FINANZAS} AND substr(e.fecha, 1, 7) = @mes ORDER BY e.fecha, e.id`)
     .all({ hoy, mes, desde: desde(db) }).map((f) => cuentaEvento(db, f.id));
+}
+
+// Eventos en finanzas, de cualquier mes, con plata por cobrar.
+export function faltaCobrar(db, hoy) {
+  return db.prepare(`SELECT e.id eventoId, e.fecha, e.tipo, e.lugar, e.monto, coalesce((SELECT sum(c.monto) FROM cobros c WHERE c.evento_id = e.id), 0) cobrado
+    FROM eventos e WHERE ${EN_FINANZAS} AND e.monto IS NOT NULL ORDER BY e.fecha, e.id`).all({ hoy, desde: desde(db) })
+    .filter((e) => e.cobrado < e.monto).map((e) => ({ ...e, falta: e.monto - e.cobrado }));
 }
 
 export function paraCargarPagos(db, hoy) {

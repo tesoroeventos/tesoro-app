@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { resolve } from 'node:path';
 import { requiereEquipo, requiereAdmin } from '../auth.js';
 import { recibirImagen, borrarArchivo } from '../subidas.js';
+import { frenarHistoria, frenarGastoDeHistoria } from '../historia.js';
 
 const forma = (g) => ({ id: g.id, personaId: g.persona_id, nombre: g.nombre ?? null, concepto: g.concepto, monto: g.monto, estado: g.estado, tieneFoto: !!g.foto_archivo });
 const leerGasto = (db, id) => db.prepare('SELECT g.*, p.nombre FROM gastos g LEFT JOIN personas p ON p.id = g.persona_id WHERE g.id = ?').get(id);
@@ -16,8 +17,9 @@ function duenioDelEquipo(req, g) {
 
 export function rutasGastos() {
   const r = Router();
+  // La historia de 2026 no se toca: ni gastos nuevos ni cambios a los cargados.
 
-  r.post('/eventos/:id/gastos', requiereEquipo, (req, res) => {
+  r.post('/eventos/:id/gastos', requiereEquipo, frenarHistoria, (req, res) => {
     const db = req.app.locals.db;
     const ev = db.prepare('SELECT id, estado FROM eventos WHERE id = ?').get(Number(req.params.id));
     if (!ev) return res.status(404).json({ error: 'No existe ese evento' });
@@ -56,10 +58,10 @@ export function rutasGastos() {
     db.prepare('UPDATE gastos SET estado = ? WHERE id = ?').run(estado, g.id);
     res.json(forma(leerGasto(db, g.id)));
   };
-  r.post('/gastos/:id/aprobar', requiereAdmin, cambiarEstado('Aprobado'));
-  r.post('/gastos/:id/rechazar', requiereAdmin, cambiarEstado('Rechazado'));
+  r.post('/gastos/:id/aprobar', requiereAdmin, frenarGastoDeHistoria, cambiarEstado('Aprobado'));
+  r.post('/gastos/:id/rechazar', requiereAdmin, frenarGastoDeHistoria, cambiarEstado('Rechazado'));
 
-  r.delete('/gastos/:id', requiereEquipo, (req, res) => {
+  r.delete('/gastos/:id', requiereEquipo, frenarGastoDeHistoria, (req, res) => {
     const db = req.app.locals.db;
     const g = leerGasto(db, Number(req.params.id));
     if (!g) return res.status(404).json({ error: 'No existe ese gasto' });
@@ -70,7 +72,7 @@ export function rutasGastos() {
     res.status(204).end();
   });
 
-  r.put('/gastos/:id/foto', requiereEquipo, (req, res) => {
+  r.put('/gastos/:id/foto', requiereEquipo, frenarGastoDeHistoria, (req, res) => {
     const db = req.app.locals.db;
     const g = leerGasto(db, Number(req.params.id));
     if (!g) return res.status(404).json({ error: 'No existe ese gasto' });

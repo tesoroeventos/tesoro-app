@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
 import { presupuestoDeEvento } from './presupuestos.js';
-import { CATEGORIAS_GENERALES, gastosGeneralesMes, leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
+import { frenarHistoria } from '../historia.js';
+import { faltaCobrar, CATEGORIAS_GENERALES, gastosGeneralesMes, leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
 
 const mesDe = (q) => (/^\d{4}-\d{2}$/.test(String(q ?? '')) ? q : hoyAR().slice(0, 7));
 const montoValido = (v) => v === null || (Number.isInteger(v) && v >= 0);
@@ -56,6 +57,7 @@ export function rutasFinanzas() {
     res.status(204).end();
   });
 
+  r.get('/finanzas/falta-cobrar', requiereAdmin, (req, res) => res.json(faltaCobrar(db(req), hoyAR())));
   r.get('/finanzas/resumen', requiereAdmin, (req, res) => res.json(resumenMes(db(req), mesDe(req.query.mes), hoyAR())));
   r.get('/finanzas/eventos', requiereAdmin, (req, res) => res.json(eventosEnFinanzas(db(req), mesDe(req.query.mes), hoyAR())));
   r.get('/finanzas/para-cargar', requiereAdmin, (req, res) => res.json(paraCargarPagos(db(req), hoyAR())));
@@ -69,7 +71,7 @@ export function rutasFinanzas() {
     res.json({ ...c, presupuesto: pr ? { id: pr.id, numero: pr.numero } : null });
   });
 
-  r.put('/finanzas/eventos/:id/montos', requiereAdmin, (req, res) => {
+  r.put('/finanzas/eventos/:id/montos', requiereAdmin, frenarHistoria, (req, res) => {
     const d = db(req);
     const id = Number(req.params.id);
     if (!d.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
@@ -87,7 +89,7 @@ export function rutasFinanzas() {
     res.status(204).end();
   });
 
-  r.put('/finanzas/eventos/:id/monto', requiereAdmin, (req, res) => {
+  r.put('/finanzas/eventos/:id/monto', requiereAdmin, frenarHistoria, (req, res) => {
     const d = db(req);
     const id = Number(req.params.id);
     if (!d.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });

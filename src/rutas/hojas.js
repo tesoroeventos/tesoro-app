@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { requiereEquipo, requiereAdmin } from '../auth.js';
 import { armarEvento } from './eventos.js';
+import { frenarHistoria } from '../historia.js';
 import { hojaVacia, normalizarHoja, diffHojas, CATEGORIAS } from '../../public/hoja/comun.js';
 
 const esSocio = (req) => req.sesion?.rol === 'admin';
@@ -89,7 +90,7 @@ export function rutasHojas() {
     });
   });
 
-  r.post('/eventos/:id/hoja', requiereAdmin, (req, res) => {
+  r.post('/eventos/:id/hoja', requiereAdmin, frenarHistoria, (req, res) => {
     const db = req.app.locals.db;
     const ev = conEvento(req, res);
     if (!ev) return;

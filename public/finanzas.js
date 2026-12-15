@@ -101,9 +101,10 @@ function seccionGastosGenerales(mes, lista, socios) {
 
 export async function vistaFinanzas() {
   const mes = mesVisto;
-  const [r, eventos, paraCargar, gastos, deudas, generales, personas] = await Promise.all([
+  const [r, eventos, paraCargar, gastos, deudas, generales, personas, porCobrar] = await Promise.all([
     api(`/finanzas/resumen?mes=${mes}`), api(`/finanzas/eventos?mes=${mes}`), api('/finanzas/para-cargar'), api('/finanzas/gastos-pendientes'), api('/finanzas/deudas'),
-    api(`/finanzas/gastos-generales?mes=${mes}`), api('/personas')]);
+    api(`/finanzas/gastos-generales?mes=${mes}`), api('/personas'), api('/finanzas/falta-cobrar')]);
+  const totalPorCobrar = porCobrar.reduce((s, e) => s + e.falta, 0);
   const socios = personas.filter((p) => p.es_socio && p.activo);
   const cambiar = (delta) => { mesVisto = moverMes(mesVisto, delta); ir('#/finanzas'); };
   const totalDeuda = deudas.reduce((s, d) => s + d.total, 0);
@@ -129,11 +130,28 @@ export async function vistaFinanzas() {
     el('div', { class: 'accesos' },
       acceso('#/finanzas/pagos', 'Para cargar pagos', paraCargar.length ? `${cuantos(paraCargar.length, 'evento', 'eventos')} con personas sin monto` : 'Está todo cargado', paraCargar.length),
       acceso('#/finanzas/gastos', 'Gastos para aprobar', gastos.length ? 'Cargados por el equipo' : 'No hay gastos esperando', gastos.length),
+      acceso('#/finanzas/falta-cobrar', 'Falta cobrar', porCobrar.length ? `${pesos(totalPorCobrar)} de ${cuantos(porCobrar.length, 'evento', 'eventos')}, de todos los meses` : 'Está todo cobrado', porCobrar.length),
       acceso('#/finanzas/deudas', 'A pagar al personal', deudas.length ? `${pesos(totalDeuda)} entre ${cuantos(deudas.length, 'persona', 'personas')}` : 'No se le debe a nadie', deudas.length)),
     el('h2', { class: 'seccion' }, `Eventos de ${MESES[Number(mes.slice(5)) - 1].toLowerCase()}`),
     eventos.length ? eventos.map(filaEventoFinanzas)
       : el('p', { class: 'vacio' }, 'No hay eventos confirmados de este mes que ya hayan pasado. Un evento entra en finanzas desde el día que se hace.'),
     seccionGastosGenerales(mes, generales, socios));
+}
+
+/* ---------- falta cobrar ---------- */
+export async function vistaFaltaCobrar() {
+  const lista = await api('/finanzas/falta-cobrar');
+  const total = lista.reduce((s, e) => s + e.falta, 0);
+  return el('section', { class: 'agenda' },
+    volver('#/finanzas', 'Finanzas'),
+    el('h1', { style: 'font-size: 32px; margin: 6px 0 4px' }, 'Falta cobrar'),
+    lista.length ? el('p', { class: 'nota', style: 'margin: 0 0 10px' }, `${pesos(total)} en ${cuantos(lista.length, 'evento', 'eventos')}`) : null,
+    lista.length ? lista.map((e) => el('a', { class: 'evento', href: `#/finanzas/evento/${e.eventoId}` },
+      el('div', { class: 'cuerpo' },
+        el('div', { class: 'arriba' }, el('span', { class: 'tipo' }, e.tipo), el('span', { class: 'monto' }, pesos(e.falta))),
+        el('span', { class: 'lugar' }, etiquetaDia(e.fecha), e.fecha.slice(0, 4) !== hoyTexto().slice(0, 4) ? ` ${e.fecha.slice(0, 4)}` : '', e.lugar ? `, ${e.lugar}` : ''),
+        el('span', { class: 'lugar' }, e.cobrado ? `Cobrado ${pesos(e.cobrado)} de ${pesos(e.monto)}` : `Sin cobrar, ${pesos(e.monto)}`))))
+      : el('p', { class: 'vacio' }, 'Está todo cobrado.'));
 }
 
 /* ---------- cuenta de un evento ---------- */
@@ -145,7 +163,9 @@ export async function vistaEventoFinanzas(id) {
 
   // Monto del evento
   let bloqueMonto;
-  if (c.presupuesto) {
+  if (c.historia) {
+    bloqueMonto = el('div', { class: 'linea-plata' }, el('span', {}, 'Monto', el('small', {}, 'De la planilla')), el('strong', {}, c.monto == null ? 'Sin monto' : pesos(c.monto)));
+  } else if (c.presupuesto) {
     bloqueMonto = el('div', { class: 'linea-plata' }, el('span', {}, 'Monto', el('small', {}, 'Lo pone el ', el('a', { href: `#/presupuesto/${c.presupuesto.id}` }, `presupuesto ${numeroPresupuesto(c.presupuesto.numero)}`))),
       el('strong', {}, pesos(c.monto)));
   } else {
@@ -181,6 +201,7 @@ export async function vistaEventoFinanzas(id) {
   const personal = c.personal.map((p) => {
     if (p.esSocio) return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre), el('span', { class: 'socio' }, 'Socio, va por el 50/50'));
     if (p.pagadoEn) return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre, el('small', { class: 'pagado' }, `Pagado el ${fechaCorta(p.pagadoEn)}`)), el('span', { class: 'monto' }, pesos(p.monto ?? 0)));
+    if (c.historia) return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre, el('small', { class: 'vencida' }, 'Falta pagar')), el('span', { class: 'monto' }, p.monto == null ? 'Sin monto' : pesos(p.monto)));
     const input = entradaPesos(p.monto, { 'aria-label': `Monto de ${p.nombre}`, placeholder: 'Sin cargar' });
     entradas.set(p.personaId, input);
     return el('div', { class: 'persona-fila' }, el('span', { class: 'nombre-p' }, p.nombre), input);
@@ -203,7 +224,7 @@ export async function vistaEventoFinanzas(id) {
       el('span', { class: 'gasto-concepto' }, g.concepto),
       el('span', { class: 'gasto-linea' }, g.nombre || 'Extra del evento', estadoGasto(g),
         g.tieneFoto ? el('button', { class: 'enlace chico-enlace', onclick: () => verTicket(g.id) }, 'Ver ticket') : null),
-      g.estado === 'Pendiente' ? el('span', { class: 'botones-gasto' },
+      g.estado === 'Pendiente' && !c.historia ? el('span', { class: 'botones-gasto' },
         el('button', { class: 'boton primario chico', onclick: () => accion(() => api(`/gastos/${g.id}/aprobar`, { metodo: 'POST' }), 'Gasto aprobado') }, 'Aprobar'),
         el('button', { class: 'boton peligro chico', onclick: () => accion(() => api(`/gastos/${g.id}/rechazar`, { metodo: 'POST' }), 'Gasto rechazado') }, 'Rechazar')) : null),
     el('span', { class: `monto${g.estado === 'Rechazado' ? ' tachado' : ''}` }, pesos(g.monto))));
@@ -224,11 +245,12 @@ export async function vistaEventoFinanzas(id) {
     el('h1', {}, c.tipo),
     el('span', { class: 'lugar', style: 'color: var(--tiza-2)' }, [c.cliente, c.lugar].filter(Boolean).join(', ')),
     c.estado === 'Cancelado' ? el('p', { class: 'advertencia', style: 'margin-top: 12px' }, 'Evento cancelado: no cuenta en ningún total.') : null,
+    c.historia ? el('p', { class: 'cartel-historia' }, 'Historia de 2026 (de la planilla). No se cambia: solo se registran cobros y se paga lo que se debe desde "A pagar al personal".') : null,
     sub('Cuenta'), cuenta,
     sub('Cobros', el('span', { class: `estado cobro-${c.estadoCobro.replace(' ', '-')}` }, c.estadoCobro)),
     bloqueMonto, linea('Cobrado', pesos(c.cobrado)), cobros,
     sub('Personal'), personal.length ? personal : el('p', { class: 'vacio' }, 'No hubo nadie asignado.'), guardarMontos,
-    sub('Gastos', el('button', { class: 'boton borde chico', onclick: () => dialogoGasto({ eventoId: id, quienes, alGuardar: recargar }) }, 'Cargar gasto')),
+    sub('Gastos', c.historia ? null : el('button', { class: 'boton borde chico', onclick: () => dialogoGasto({ eventoId: id, quienes, alGuardar: recargar }) }, 'Cargar gasto')),
     gastos.length ? gastos : el('p', { class: 'vacio' }, 'Sin gastos.'),
     error);
 }

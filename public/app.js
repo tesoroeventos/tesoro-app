@@ -3,7 +3,7 @@ import { leerMonto, pesos } from './montos.js';
 import { etiquetaDia, hoyTexto } from './fechas-app.js';
 import { guardado, sesion, esSocio, el, icono, aviso, ErrorApi, api, ir, abrirDialogo, cerrarDialogo, confirmar } from './base.js';
 import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } from './novedades.js';
-import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda } from './finanzas.js';
+import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda, vistaFaltaCobrar } from './finanzas.js';
 import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
 import { vistaCargar } from './importar.js';
@@ -479,6 +479,7 @@ async function mostrar() {
     else if (hash === '#/finanzas/pagos' && esSocio()) { vista = await vistaParaCargar(); pestana = 'finanzas'; }
     else if (hash === '#/finanzas/gastos' && esSocio()) { vista = await vistaGastosPendientes(); pestana = 'finanzas'; }
     else if (hash === '#/finanzas/deudas' && esSocio()) { vista = await vistaDeudas(); pestana = 'finanzas'; }
+    else if (hash === '#/finanzas/falta-cobrar' && esSocio()) { vista = await vistaFaltaCobrar(); pestana = 'finanzas'; }
     else if ((m = hash.match(/^#\/finanzas\/deuda\/(\d+)$/)) && esSocio()) { vista = await vistaDeuda(Number(m[1])); pestana = 'finanzas'; }
     else if ((m = hash.match(/^#\/finanzas\/evento\/(\d+)$/)) && esSocio()) { vista = await vistaEventoFinanzas(Number(m[1])); pestana = 'finanzas'; }
     else if (hash === '#/presupuestos' && esSocio()) { vista = await vistaPresupuestos(); pestana = 'presupuestos'; }
