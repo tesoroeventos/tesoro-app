@@ -151,3 +151,17 @@ CREATE TABLE IF NOT EXISTS vehiculos (
   notas TEXT,
   activo INTEGER NOT NULL DEFAULT 1
 );
+
+-- Gastos generales del mes (etapa 5): monotributo, seguros, cocheras, cuotas. Sin evento.
+CREATE TABLE IF NOT EXISTS gastos_generales (
+  id INTEGER PRIMARY KEY,
+  fecha TEXT NOT NULL,
+  concepto TEXT NOT NULL,
+  categoria TEXT NOT NULL,
+  monto INTEGER NOT NULL,
+  pagado_por INTEGER REFERENCES personas(id),
+  nota TEXT,
+  origen TEXT,
+  creado TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS gastos_generales_fecha ON gastos_generales(fecha);

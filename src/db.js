@@ -39,6 +39,11 @@ const MIGRACIONES = [
       db.prepare("INSERT OR IGNORE INTO ajustes (clave, valor) VALUES ('finanzas_desde', '2027-01-01')").run();
     }
   },
+  // 3: los eventos que vienen de una carga de las planillas llevan su origen (agenda-2026, finanzas-2026).
+  (db) => {
+    const columnas = db.prepare('PRAGMA table_info(eventos)').all().map((c) => c.name);
+    if (!columnas.includes('origen')) db.exec('ALTER TABLE eventos ADD COLUMN origen TEXT');
+  },
 ];
 
 function migrar(db) {

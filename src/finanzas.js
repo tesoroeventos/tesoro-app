@@ -1,6 +1,8 @@
 // Cuentas de finanzas. Funciones puras sobre la base: reciben "hoy" para poder probarlas.
 // Un evento está en finanzas si está Confirmado y su fecha ya llegó. Los cancelados no cuentan en nada.
 // Desde Ajustes se elige desde qué fecha cuenta (para no mezclar lo que se llevó en planillas).
+export const CATEGORIAS_GENERALES = ['Impuestos', 'Seguros', 'Cochera', 'Equipamiento', 'Mantenimiento', 'Vehículos', 'Otros'];
+
 const EN_FINANZAS = "e.estado = 'Confirmado' AND e.fecha <= @hoy AND e.fecha >= @desde";
 
 export function leerFinanzasDesde(db) {

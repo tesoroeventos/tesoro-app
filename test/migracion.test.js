@@ -23,7 +23,7 @@ test('una base de versión 0 migra: montos 0 y de socios pasan a NULL, el resto 
   const db = abrirDb(baseVieja());
   const filas = db.prepare('SELECT persona_id, monto, pagado_en FROM asignaciones ORDER BY persona_id').all();
   assert.deepEqual(filas, [{ persona_id: 1, monto: null, pagado_en: null }, { persona_id: 2, monto: 45000, pagado_en: null }, { persona_id: 3, monto: null, pagado_en: null }]);
-  assert.equal(db.pragma('user_version', { simple: true }), 2);
+  assert.equal(db.pragma('user_version', { simple: true }), 3);
 });
 
 test('migrar dos veces no rompe', () => {
@@ -36,6 +36,6 @@ test('migrar dos veces no rompe', () => {
 
 test('una base nueva arranca en la última versión y acepta monto NULL', () => {
   const db = abrirDb(':memory:');
-  assert.equal(db.pragma('user_version', { simple: true }), 2);
+  assert.equal(db.pragma('user_version', { simple: true }), 3);
   db.exec("INSERT INTO personas (nombre) VALUES ('Nico'); INSERT INTO eventos (fecha, estado, tipo, creado, actualizado) VALUES ('2027-01-15','Confirmado','X','x','x'); INSERT INTO asignaciones (evento_id, persona_id, monto) VALUES (1, 1, NULL);");
 });
