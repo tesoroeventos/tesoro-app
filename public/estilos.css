@@ -426,3 +426,14 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 @media (prefers-reduced-motion: reduce) {
   .teclado button:active { transform: none; }
 }
+
+/* Carga de datos de las planillas */
+.oculto-archivo { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.carga-previa { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+.carga-conteo { margin: 0; font-size: 16px; color: var(--tiza-2); line-height: 1.4; }
+.carga-aviso { border-left: 3px solid var(--pendiente); padding: 4px 0 4px 12px; }
+.carga-aviso p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; }
+.carga-aviso .sub, .carga-mes .sub { color: var(--niebla); font-size: 13px; }
+.carga-mes { margin-top: 8px; }
+.carga-mes-numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; font-size: 15px; }
+.carga-mes-numeros > span { display: flex; flex-direction: column; }

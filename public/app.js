@@ -6,6 +6,7 @@ import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } f
 import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda } from './finanzas.js';
 import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
+import { vistaCargar } from './importar.js';
 import { vistaEditorHoja } from './hoja/editor.js';
 import './hoja/pestanas-plano-luces.js';
 import './hoja/pestana-lista.js';
@@ -432,6 +433,9 @@ async function vistaAjustes() {
     el('a', { class: 'tarjeta', href: '#/ajustes/catalogos', style: 'margin-top: 12px; text-decoration: none; color: var(--tiza)' },
       el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Catálogos de la hoja de ruta'),
       el('span', { style: 'font-size: 14px; color: var(--niebla)' }, 'Tipos de luces, equipos y vehículos.')),
+    el('a', { class: 'tarjeta', href: '#/ajustes/cargar', style: 'margin-top: 12px; text-decoration: none; color: var(--tiza)' },
+      el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Cargar datos de las planillas'),
+      el('span', { style: 'font-size: 14px; color: var(--niebla)' }, 'Agenda y finanzas de 2026 preparadas en un archivo.')),
     el('a', { class: 'tarjeta', href: '#/presupuestos/ajustes', style: 'margin-top: 12px; text-decoration: none; color: var(--tiza)' },
       el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Presupuestos'),
       el('span', { style: 'font-size: 14px; color: var(--niebla)' }, 'Teléfonos, condiciones, lámina de pantalla y próximo número.')),
@@ -467,6 +471,7 @@ async function mostrar() {
     else if (!esSocio() && !sesion.personaId) { ir('#/nombre'); return; }
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
     else if (hash === '#/ajustes/catalogos' && esSocio()) vista = await vistaCatalogos();
+    else if (hash === '#/ajustes/cargar' && esSocio()) vista = await vistaCargar();
     else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja\/editar$/)) && esSocio()) vista = await vistaEditorHoja(Number(m[1]));
     else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja$/))) vista = await vistaHoja(Number(m[1]));
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);
