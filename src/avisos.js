@@ -35,7 +35,14 @@ export function construirResumenes(db, hoy) {
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// El resumen se puede apagar desde Ajustes (por ejemplo, mientras la planilla vieja sigue mandando el suyo).
+export const resumenEncendido = (db) => db.prepare("SELECT valor FROM ajustes WHERE clave = 'resumen_whatsapp'").get()?.valor !== 'no';
+
 export async function enviarResumenes(db, whatsapp, hoy, { pausaMs = 1000, log = console } = {}) {
+  if (!resumenEncendido(db)) {
+    log.info('Resumen de WhatsApp apagado desde Ajustes: no se mandó nada');
+    return { enviados: 0, fallidos: 0, apagado: true };
+  }
   let enviados = 0;
   let fallidos = 0;
   for (const r of construirResumenes(db, hoy)) {

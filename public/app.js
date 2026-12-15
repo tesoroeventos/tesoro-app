@@ -401,7 +401,16 @@ function dialogoPersona(p, alGuardar) {
 }
 
 async function vistaAjustes() {
-  const [personas, fin] = await Promise.all([api('/personas'), api('/ajustes/finanzas')]);
+  const [personas, fin, resumen] = await Promise.all([api('/personas'), api('/ajustes/finanzas'), api('/ajustes/resumen')]);
+  const botonResumen = el('button', { class: `boton chico ${resumen.encendido ? 'primario' : 'peligro'}`, 'aria-label': 'Resumen de WhatsApp', onclick: async () => {
+    try {
+      await api('/ajustes/resumen', { metodo: 'PUT', cuerpo: { encendido: !resumen.encendido } });
+      resumen.encendido = !resumen.encendido;
+      botonResumen.textContent = resumen.encendido ? 'Encendido' : 'Apagado';
+      botonResumen.className = `boton chico ${resumen.encendido ? 'primario' : 'peligro'}`;
+      aviso(resumen.encendido ? 'El resumen de lunes y miércoles vuelve a salir' : 'El resumen de lunes y miércoles no sale hasta que lo prendas');
+    } catch (e) { aviso(e.message); }
+  } }, resumen.encendido ? 'Encendido' : 'Apagado');
   const desde = el('input', { type: 'date', value: fin.desde ?? '', 'aria-label': 'Finanzas desde' });
   const recargar = () => mostrar();
   return el('section', {},
@@ -411,6 +420,9 @@ async function vistaAjustes() {
       el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'PIN del equipo'),
         el('button', { class: 'boton borde chico', onclick: dialogoPin }, 'Cambiar PIN')),
       el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'Cuando lo cambian, todo el equipo tiene que poner el PIN nuevo.')),
+    el('div', { class: 'tarjeta', style: 'margin-top: 12px' },
+      el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Resumen de WhatsApp'), botonResumen),
+      el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'El de los lunes y miércoles a las 8 con los eventos de la semana. Los avisos de novedades salen igual.')),
     el('div', { class: 'tarjeta', style: 'margin-top: 12px' },
       el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Finanzas desde'),
         el('span', { class: 'con-boton' }, desde, el('button', { class: 'boton borde chico', onclick: async () => {
