@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
 import { presupuestoDeEvento } from './presupuestos.js';
-import { leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
+import { CATEGORIAS_GENERALES, gastosGeneralesMes, leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
 
 const mesDe = (q) => (/^\d{4}-\d{2}$/.test(String(q ?? '')) ? q : hoyAR().slice(0, 7));
 const montoValido = (v) => v === null || (Number.isInteger(v) && v >= 0);
@@ -17,6 +17,42 @@ export function rutasFinanzas() {
     if (v != null && !esFechaValida(v)) return res.status(400).json({ error: 'La fecha no es válida' });
     if (v == null) db(req).prepare("DELETE FROM ajustes WHERE clave = 'finanzas_desde'").run();
     else db(req).prepare("INSERT INTO ajustes (clave, valor) VALUES ('finanzas_desde', ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor").run(v);
+    res.status(204).end();
+  });
+
+  // Gastos generales del mes.
+  const gastoGeneral = (req) => {
+    const b = req.body ?? {};
+    if (!esFechaValida(b.fecha)) return { error: 'La fecha no es válida' };
+    if (typeof b.concepto !== 'string' || !b.concepto.trim()) return { error: 'Falta el concepto' };
+    if (!CATEGORIAS_GENERALES.includes(b.categoria)) return { error: 'La categoría no es válida' };
+    if (!Number.isInteger(b.monto) || b.monto < 0) return { error: 'El monto no es válido' };
+    const pagadoPor = b.pagado_por ?? null;
+    if (pagadoPor != null && !db(req).prepare('SELECT 1 FROM personas WHERE id = ? AND es_socio = 1').get(pagadoPor)) return { error: 'Lo tiene que haber pagado un socio o la caja' };
+    const nota = typeof b.nota === 'string' && b.nota.trim() ? b.nota.trim() : null;
+    return { fila: [b.fecha, b.concepto.trim(), b.categoria, b.monto, pagadoPor, nota] };
+  };
+  r.get('/finanzas/gastos-generales', requiereAdmin, (req, res) => {
+    if (!/^\d{4}-\d{2}$/.test(String(req.query.mes ?? ''))) return res.status(400).json({ error: 'Falta el mes' });
+    res.json(gastosGeneralesMes(db(req), req.query.mes));
+  });
+  r.post('/finanzas/gastos-generales', requiereAdmin, (req, res) => {
+    const g = gastoGeneral(req);
+    if (g.error) return res.status(400).json({ error: g.error });
+    const id = db(req).prepare('INSERT INTO gastos_generales (fecha, concepto, categoria, monto, pagado_por, nota, creado) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(...g.fila, new Date().toISOString()).lastInsertRowid;
+    res.status(201).json({ id: Number(id) });
+  });
+  r.put('/finanzas/gastos-generales/:id', requiereAdmin, (req, res) => {
+    const g = gastoGeneral(req);
+    if (g.error) return res.status(400).json({ error: g.error });
+    const r2 = db(req).prepare('UPDATE gastos_generales SET fecha = ?, concepto = ?, categoria = ?, monto = ?, pagado_por = ?, nota = ? WHERE id = ?').run(...g.fila, Number(req.params.id));
+    if (!r2.changes) return res.status(404).json({ error: 'Ese gasto no existe' });
+    res.status(204).end();
+  });
+  r.delete('/finanzas/gastos-generales/:id', requiereAdmin, (req, res) => {
+    const r2 = db(req).prepare('DELETE FROM gastos_generales WHERE id = ?').run(Number(req.params.id));
+    if (!r2.changes) return res.status(404).json({ error: 'Ese gasto no existe' });
     res.status(204).end();
   });
 

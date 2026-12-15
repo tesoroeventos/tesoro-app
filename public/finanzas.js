@@ -1,7 +1,7 @@
 // Pantallas de Finanzas (solo socios): resumen del mes, cuenta de cada evento, pagos al personal y gastos.
 import { leerMonto, pesos } from './montos.js';
 import { etiquetaDia, hoyTexto } from './fechas-app.js';
-import { el, icono, aviso, ErrorApi, api, ir, confirmar } from './base.js';
+import { el, icono, aviso, ErrorApi, api, ir, confirmar, abrirDialogo, cerrarDialogo } from './base.js';
 import { numeroPresupuesto, fechaCorta } from './documento-presupuesto.js';
 import { dialogoGasto, verTicket, estadoGasto } from './gastos.js';
 
@@ -40,10 +40,71 @@ function filaEventoFinanzas(e) {
       e.faltanMontos ? el('span', { class: 'vencida', style: 'font-size: 14px' }, 'Faltan cargar pagos') : null));
 }
 
+/* ---------- gastos generales del mes ---------- */
+const CATEGORIAS_GENERALES = ['Impuestos', 'Seguros', 'Cochera', 'Equipamiento', 'Mantenimiento', 'Vehículos', 'Otros'];
+
+function dialogoGastoGeneral({ gasto = null, mes, socios, alGuardar }) {
+  const error = el('p', { class: 'error', role: 'alert' });
+  const hoy = hoyTexto();
+  const fecha = el('input', { type: 'date', 'aria-label': 'Fecha del gasto general', value: gasto?.fecha ?? (hoy.startsWith(mes) ? hoy : `${mes}-01`) });
+  const concepto = el('input', { 'aria-label': 'Concepto del gasto general', placeholder: 'Monotributo, seguro del Boxer…', value: gasto?.concepto ?? '' });
+  const categoria = el('select', { 'aria-label': 'Categoría' }, CATEGORIAS_GENERALES.map((c) => el('option', { value: c, selected: gasto?.categoria === c }, c)));
+  const monto = entradaPesos(gasto?.monto ?? null, { 'aria-label': 'Monto del gasto general', placeholder: '$' });
+  const pago = el('select', { 'aria-label': 'Lo pagó' },
+    el('option', { value: '' }, 'La caja'),
+    socios.map((s) => el('option', { value: s.id, selected: gasto?.pagadoPor?.personaId === s.id }, `${s.nombre}, de su bolsillo`)));
+  const nota = el('input', { 'aria-label': 'Nota del gasto general', placeholder: 'Opcional', value: gasto?.nota ?? '' });
+  const guardar = el('button', { class: 'boton primario chico', onclick: async () => {
+    error.textContent = '';
+    const m = leerMonto(monto.value);
+    if (!concepto.value.trim()) { error.textContent = 'Contá qué fue el gasto.'; return; }
+    if (m == null || Number.isNaN(m)) { error.textContent = 'El monto va en pesos, sin centavos, por ejemplo 45.000.'; return; }
+    const cuerpo = { fecha: fecha.value, concepto: concepto.value, categoria: categoria.value, monto: m, pagado_por: pago.value ? Number(pago.value) : null, nota: nota.value };
+    guardar.disabled = true;
+    try {
+      if (gasto) await api(`/finanzas/gastos-generales/${gasto.id}`, { metodo: 'PUT', cuerpo });
+      else await api('/finanzas/gastos-generales', { metodo: 'POST', cuerpo });
+    } catch (e) { error.textContent = e instanceof ErrorApi ? e.message : 'No hay conexión. Probá de nuevo.'; guardar.disabled = false; return; }
+    cerrarDialogo();
+    aviso(gasto ? 'Gasto general guardado' : 'Gasto general cargado');
+    alGuardar();
+  } }, gasto ? 'Guardar' : 'Cargar gasto');
+  abrirDialogo(
+    el('h2', {}, gasto ? 'Gasto general' : 'Cargar gasto general'),
+    el('div', { class: 'formulario' },
+      el('label', { class: 'campo' }, 'Fecha', fecha),
+      el('label', { class: 'campo' }, 'Concepto', concepto),
+      el('label', { class: 'campo' }, 'Categoría', categoria),
+      el('label', { class: 'campo' }, 'Monto', monto),
+      el('label', { class: 'campo' }, 'Lo pagó', pago),
+      el('label', { class: 'campo' }, 'Nota', nota)),
+    error,
+    el('div', { class: 'botones' }, el('button', { class: 'boton suave chico', onclick: cerrarDialogo }, 'Cancelar'), guardar));
+}
+
+function seccionGastosGenerales(mes, lista, socios) {
+  const recargar = () => ir('#/finanzas');
+  const filas = lista.map((g) => el('div', { class: 'gasto-fila' },
+    el('button', { class: 'gasto-cuerpo gg-abrir', 'aria-label': `Editar ${g.concepto}`, onclick: () => dialogoGastoGeneral({ gasto: g, mes, socios, alGuardar: recargar }) },
+      el('span', { class: 'gasto-concepto' }, g.concepto),
+      el('span', { class: 'gasto-linea' }, [fechaCorta(g.fecha), g.categoria, g.pagadoPor ? `Lo pagó ${g.pagadoPor.nombre}` : 'De la caja', g.deLaPlanilla ? 'De la planilla' : null].filter(Boolean).join(', '))),
+    el('span', { class: 'monto' }, pesos(g.monto)),
+    el('button', { class: 'quitar', 'aria-label': `Borrar ${g.concepto}`, onclick: async () => {
+      if (!(await confirmar('Borrar gasto general', `Se borra ${g.concepto} de ${pesos(g.monto)}.`, 'Borrar', true))) return;
+      try { await api(`/finanzas/gastos-generales/${g.id}`, { metodo: 'DELETE' }); aviso('Gasto general borrado'); recargar(); } catch (e) { fallo(e); }
+    } }, icono('cruz'))));
+  return el('div', { class: 'gastos-generales' },
+    el('h2', { class: 'seccion' }, 'Gastos generales'),
+    filas.length ? filas : el('p', { class: 'vacio' }, 'Monotributo, seguros, cocheras y cuotas del mes. Se reparten entre los socios.'),
+    el('button', { class: 'boton borde chico', style: 'margin-top: 10px', onclick: () => dialogoGastoGeneral({ mes, socios, alGuardar: recargar }) }, 'Cargar gasto general'));
+}
+
 export async function vistaFinanzas() {
   const mes = mesVisto;
-  const [r, eventos, paraCargar, gastos, deudas] = await Promise.all([
-    api(`/finanzas/resumen?mes=${mes}`), api(`/finanzas/eventos?mes=${mes}`), api('/finanzas/para-cargar'), api('/finanzas/gastos-pendientes'), api('/finanzas/deudas')]);
+  const [r, eventos, paraCargar, gastos, deudas, generales, personas] = await Promise.all([
+    api(`/finanzas/resumen?mes=${mes}`), api(`/finanzas/eventos?mes=${mes}`), api('/finanzas/para-cargar'), api('/finanzas/gastos-pendientes'), api('/finanzas/deudas'),
+    api(`/finanzas/gastos-generales?mes=${mes}`), api('/personas')]);
+  const socios = personas.filter((p) => p.es_socio && p.activo);
   const cambiar = (delta) => { mesVisto = moverMes(mesVisto, delta); ir('#/finanzas'); };
   const totalDeuda = deudas.reduce((s, d) => s + d.total, 0);
   const notas = [];
@@ -62,7 +123,8 @@ export async function vistaFinanzas() {
       el('span', { class: 'resumen-ganancia' }, pesos(r.ganancia)),
       el('div', { class: 'socios-mes' }, r.porSocio.map((s) => el('div', {}, el('span', {}, `Le toca a ${s.nombre}`), el('strong', {}, pesos(s.monto))))),
       el('div', { class: 'datos-mes' },
-        dato('Facturado', r.facturado), dato('Cobrado', r.cobrado), dato('Falta cobrar', r.pendienteCobro), dato('Falta pagar al personal', r.pendientePersonal)),
+        dato('Facturado', r.facturado), dato('Cobrado', r.cobrado), dato('Falta cobrar', r.pendienteCobro), dato('Falta pagar al personal', r.pendientePersonal),
+        dato('Gastos generales', r.gastosGenerales)),
       notas.length ? el('p', { class: 'advertencia' }, notas.join(' ')) : null),
     el('div', { class: 'accesos' },
       acceso('#/finanzas/pagos', 'Para cargar pagos', paraCargar.length ? `${cuantos(paraCargar.length, 'evento', 'eventos')} con personas sin monto` : 'Está todo cargado', paraCargar.length),
@@ -70,7 +132,8 @@ export async function vistaFinanzas() {
       acceso('#/finanzas/deudas', 'A pagar al personal', deudas.length ? `${pesos(totalDeuda)} entre ${cuantos(deudas.length, 'persona', 'personas')}` : 'No se le debe a nadie', deudas.length)),
     el('h2', { class: 'seccion' }, `Eventos de ${MESES[Number(mes.slice(5)) - 1].toLowerCase()}`),
     eventos.length ? eventos.map(filaEventoFinanzas)
-      : el('p', { class: 'vacio' }, 'No hay eventos confirmados de este mes que ya hayan pasado. Un evento entra en finanzas desde el día que se hace.'));
+      : el('p', { class: 'vacio' }, 'No hay eventos confirmados de este mes que ya hayan pasado. Un evento entra en finanzas desde el día que se hace.'),
+    seccionGastosGenerales(mes, generales, socios));
 }
 
 /* ---------- cuenta de un evento ---------- */

@@ -95,11 +95,28 @@ export function pagarDeuda(db, personaId, hoy) {
   })();
 }
 
+// Gastos generales de un mes que entran en finanzas (desde "Finanzas desde").
+export function gastosGeneralesMes(db, mes) {
+  return db.prepare(`SELECT g.id, g.fecha, g.concepto, g.categoria, g.monto, g.pagado_por, p.nombre, g.nota, g.origen
+    FROM gastos_generales g LEFT JOIN personas p ON p.id = g.pagado_por
+    WHERE substr(g.fecha, 1, 7) = @mes AND g.fecha >= @desde ORDER BY g.fecha, g.id`).all({ mes, desde: desde(db) })
+    .map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, categoria: g.categoria, monto: g.monto,
+      pagadoPor: g.pagado_por == null ? null : { personaId: g.pagado_por, nombre: g.nombre }, nota: g.nota, deLaPlanilla: g.origen != null }));
+}
+
 export function resumenMes(db, mes, hoy) {
   const eventos = eventosEnFinanzas(db, mes, hoy);
   const conMonto = eventos.filter((e) => e.monto != null);
-  const porSocio = new Map(socios(db).map((s) => [s.id, { personaId: s.id, nombre: s.nombre, monto: 0 }]));
+  const lista = socios(db);
+  const porSocio = new Map(lista.map((s) => [s.id, { personaId: s.id, nombre: s.nombre, monto: 0 }]));
   for (const e of conMonto) for (const s of e.porSocio) if (porSocio.has(s.personaId)) porSocio.get(s.personaId).monto += s.monto;
+  // Los gastos generales se reparten entre los socios; al que los pagó de su bolsillo se le devuelven.
+  const generales = gastosGeneralesMes(db, mes);
+  const gastosGenerales = suma(generales, (g) => g.monto);
+  if (lista.length) {
+    for (const s of porSocio.values()) s.monto -= Math.round(gastosGenerales / lista.length);
+    for (const g of generales) if (g.pagadoPor && porSocio.has(g.pagadoPor.personaId)) porSocio.get(g.pagadoPor.personaId).monto += g.monto;
+  }
   const idsSocios = new Set(socios(db).map((s) => s.id));
   const pendientePersonal = suma(eventos, (e) => suma(e.personal.filter((p) => !p.esSocio && !p.pagadoEn), (p) => p.monto)
     + suma(e.gastos.filter((g) => g.estado === 'Aprobado' && !g.pagadoEn && g.personaId != null && !idsSocios.has(g.personaId)), (g) => g.monto));
@@ -108,7 +125,8 @@ export function resumenMes(db, mes, hoy) {
     cobrado: suma(eventos, (e) => e.cobrado),
     pendienteCobro: suma(conMonto, (e) => Math.max(e.monto - e.cobrado, 0)),
     pendientePersonal,
-    ganancia: suma(conMonto, (e) => e.ganancia),
+    gastosGenerales,
+    ganancia: suma(conMonto, (e) => e.ganancia) - gastosGenerales,
     porSocio: [...porSocio.values()],
     eventos: eventos.length,
     eventosSinMonto: eventos.length - conMonto.length,
