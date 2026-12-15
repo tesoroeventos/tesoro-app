@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
 import { presupuestoDeEvento } from './presupuestos.js';
-import { frenarHistoria } from '../historia.js';
+import { frenarHistoria, NO_SE_CAMBIA } from '../historia.js';
 import { faltaCobrar, CATEGORIAS_GENERALES, gastosGeneralesMes, leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
 
 const mesDe = (q) => (/^\d{4}-\d{2}$/.test(String(q ?? '')) ? q : hoyAR().slice(0, 7));
@@ -44,14 +44,19 @@ export function rutasFinanzas() {
       .run(...g.fila, new Date().toISOString()).lastInsertRowid;
     res.status(201).json({ id: Number(id) });
   });
-  r.put('/finanzas/gastos-generales/:id', requiereAdmin, (req, res) => {
+  const frenarGeneralDeHistoria = (req, res, next) => {
+    const g = db(req).prepare('SELECT origen FROM gastos_generales WHERE id = ?').get(Number(req.params.id));
+    if (g?.origen === 'finanzas-2026') return res.status(409).json({ error: NO_SE_CAMBIA });
+    next();
+  };
+  r.put('/finanzas/gastos-generales/:id', requiereAdmin, frenarGeneralDeHistoria, (req, res) => {
     const g = gastoGeneral(req);
     if (g.error) return res.status(400).json({ error: g.error });
     const r2 = db(req).prepare('UPDATE gastos_generales SET fecha = ?, concepto = ?, categoria = ?, monto = ?, pagado_por = ?, nota = ? WHERE id = ?').run(...g.fila, Number(req.params.id));
     if (!r2.changes) return res.status(404).json({ error: 'Ese gasto no existe' });
     res.status(204).end();
   });
-  r.delete('/finanzas/gastos-generales/:id', requiereAdmin, (req, res) => {
+  r.delete('/finanzas/gastos-generales/:id', requiereAdmin, frenarGeneralDeHistoria, (req, res) => {
     const r2 = db(req).prepare('DELETE FROM gastos_generales WHERE id = ?').run(Number(req.params.id));
     if (!r2.changes) return res.status(404).json({ error: 'Ese gasto no existe' });
     res.status(204).end();

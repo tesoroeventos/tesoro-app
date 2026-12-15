@@ -9,6 +9,7 @@ import { CATEGORIAS_GENERALES } from './finanzas.js';
 export const ORIGENES = ['agenda-2026', 'finanzas-2026'];
 const ESTADOS = ['Confirmado', 'Pendiente', 'Tentativo', 'Cancelado'];
 const NOTA_PLANILLA = 'De la planilla';
+const esDeLaPlanilla = `coalesce(nota, '') LIKE '${NOTA_PLANILLA}%'`;
 export const normalizar = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
 const montoValido = (v, { positivo = false } = {}) => Number.isInteger(v) && (positivo ? v > 0 : v >= 0);
 const textoValido = (v) => typeof v === 'string' && v.trim().length > 0;
@@ -66,10 +67,29 @@ function cosasDeLaApp(db, e) {
   if (hay('SELECT 1 FROM hojas_ruta WHERE evento_id = ?')) que.push('hoja de ruta');
   if (hay('SELECT 1 FROM gastos WHERE evento_id = ? AND (persona_id IS NOT NULL OR foto_archivo IS NOT NULL)')
     || (e.origen === 'agenda-2026' && hay('SELECT 1 FROM gastos WHERE evento_id = ?'))) que.push('gastos');
-  if (hay(`SELECT 1 FROM cobros WHERE evento_id = ? AND coalesce(nota, '') != '${NOTA_PLANILLA}'`)) que.push('cobros');
+  if (hay(`SELECT 1 FROM cobros WHERE evento_id = ? AND NOT ${esDeLaPlanilla}`)) que.push('cobros');
   if (e.rider_archivo) que.push('rider');
-  if (e.origen === 'agenda-2026' && hay('SELECT 1 FROM asignaciones WHERE evento_id = ? AND (monto IS NOT NULL OR pagado_en IS NOT NULL)')) que.push('pagos al personal');
+  if (e.origen !== 'finanzas-2026' && hay('SELECT 1 FROM asignaciones WHERE evento_id = ? AND (monto IS NOT NULL OR pagado_en IS NOT NULL)')) que.push('pagos al personal');
+  if (e.origen !== 'finanzas-2026' && e.actualizado !== e.creado) que.push('cambios hechos en la app');
+  if (hay('SELECT 1 FROM novedades WHERE evento_id = ?')) que.push('novedades');
+  if (hay('SELECT 1 FROM presupuestos WHERE evento_id = ?')) que.push('presupuesto');
   return que;
+}
+
+// Pagos al personal marcados en la app sobre eventos finanzas-2026 que el paquete trae sin pagar: se mantienen.
+const claveEvento = (fecha, tipo) => `${fecha}|${normalizar(tipo)}`;
+function pagosDeLaApp(db, p) {
+  if (p.origen !== 'finanzas-2026') return [];
+  const pagados = new Map();
+  db.prepare(`SELECT e.fecha, e.tipo, p.nombre, a.pagado_en FROM asignaciones a JOIN eventos e ON e.id = a.evento_id JOIN personas p ON p.id = a.persona_id
+    WHERE e.origen = 'finanzas-2026' AND a.pagado_en IS NOT NULL`).all()
+    .forEach((f) => pagados.set(`${claveEvento(f.fecha, f.tipo)}|${normalizar(f.nombre)}`, f));
+  const salida = [];
+  for (const e of p.eventos) for (const g of lista(e.personal)) {
+    const f = pagados.get(`${claveEvento(e.fecha, e.tipo)}|${normalizar(g.nombre)}`);
+    if (f && !g.pagadoEn && (g.monto ?? 0) > 0) salida.push({ fecha: e.fecha, tipo: e.tipo.trim(), nombre: g.nombre.trim(), pagadoEn: f.pagado_en });
+  }
+  return salida;
 }
 
 function duplicadosDeAgenda(db, p) {
@@ -111,11 +131,13 @@ export function previa(db, p, { borrarSueltos = false } = {}) {
     porMes,
     nombresFaltantes: [...faltantes.values()].sort((a, b) => a.localeCompare(b, 'es')),
     duplicados: [...dup].map((i) => ({ fecha: p.eventos[i].fecha, tipo: p.eventos[i].tipo })),
+    pagosQueSeMantienen: pagosDeLaApp(db, p).map(({ fecha, tipo, nombre }) => ({ fecha, tipo, nombre })),
     reemplaza: {
       eventos: filas.length,
+      gastosGenerales: db.prepare('SELECT count(*) n FROM gastos_generales WHERE origen = ?').get(p.origen).n,
       conCosasDeLaApp: filas.map((e) => ({ id: e.id, fecha: e.fecha, tipo: e.tipo, que: cosasDeLaApp(db, e) })).filter((x) => x.que.length),
     },
-    sueltos2026: sueltos.map((e) => ({ id: e.id, fecha: e.fecha, tipo: e.tipo })),
+    sueltos2026: sueltos.map((e) => ({ id: e.id, fecha: e.fecha, tipo: e.tipo, que: cosasDeLaApp(db, e) })),
   };
 }
 
@@ -123,6 +145,7 @@ export function cargar(db, p, { borrarSueltos = false, archivosDir = null } = {}
   const ahora = new Date().toISOString();
   const archivos = [];
   const resultado = db.transaction(() => {
+    const mantener = new Map(pagosDeLaApp(db, p).map((x) => [`${claveEvento(x.fecha, x.tipo)}|${normalizar(x.nombre)}`, x.pagadoEn]));
     const { borrar } = aReemplazar(db, p, borrarSueltos);
     for (const e of borrar) {
       if (e.rider_archivo) archivos.push(e.rider_archivo);
@@ -161,7 +184,9 @@ export function cargar(db, p, { borrarSueltos = false, archivosDir = null } = {}
         fecha: e.fecha, estado: e.estado, tipo: e.tipo.trim(), cliente: e.cliente ?? null, lugar: e.lugar ?? null, servicio: e.servicio ?? null,
         vehiculo: e.vehiculo ?? null, observaciones: obs || null, monto: e.monto ?? null, origen: p.origen, creado: ahora,
       }).lastInsertRowid);
-      for (const [per, g] of gente) {
+      for (const [per, gOriginal] of gente) {
+        const pagoApp = mantener.get(`${claveEvento(e.fecha, e.tipo)}|${normalizar(gOriginal.nombre)}`);
+        const g = pagoApp && !gOriginal.pagadoEn ? { ...gOriginal, pagadoEn: pagoApp } : gOriginal;
         const antes = leerAsig.get(id, per.id);
         if (!antes) { insAsig.run(id, per.id, g.monto ?? null, g.pagadoEn ?? null); continue; }
         // La misma persona dos veces en un evento: se suman los montos; queda pagado solo si los dos lo están.

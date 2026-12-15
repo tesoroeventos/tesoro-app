@@ -63,7 +63,7 @@ def leer(xlsx):
         if cobrado in ('si', 'sí') and presupuesto:
             cobros.append({'fecha': f, 'monto': presupuesto, 'nota': 'De la planilla'})
         elif cobrado == 'parcial' and entero(fila[4]) > 0:
-            cobros.append({'fecha': f, 'monto': entero(fila[4]), 'nota': 'De la planilla (parcial)'})
+            cobros.append({'fecha': f, 'monto': entero(fila[4]), 'nota': 'De la planilla, parcial'})
         gastos = []
         extra, descripcion = entero(fila[7]), texto(fila[11]) or 'Gastos extras'
         if extra:
@@ -79,14 +79,22 @@ def leer(xlsx):
         ev = {'fecha': f, 'estado': 'Confirmado', 'tipo': nombre, 'monto': presupuesto, 'personal': [], 'cobros': cobros, 'gastos': gastos,
               '_costoPersonal': entero(fila[6])}
         eventos.append(ev)
-        por_nombre[normalizar(nombre)] = ev
+        por_nombre.setdefault(normalizar(nombre), []).append(ev)
 
     sin_unir = defaultdict(list)
+    repetidos = defaultdict(list)
     for fila in wb['Empleados_por_evento'].iter_rows(min_row=2, values_only=True):
         if not texto(fila[0]):
             continue
-        ev = por_nombre.get(normalizar(fila[1]))
+        candidatos = por_nombre.get(normalizar(fila[1]), [])
         monto = entero(fila[5])
+        ev = candidatos[0] if candidatos else None
+        if len(candidatos) > 1:
+            # Mismo nombre en varios eventos: el último que ya había pasado a la fecha del renglón de personal.
+            ref = fecha(fila[2]) or fecha(fila[7]) or '9999-12-31'
+            antes = [c for c in candidatos if c['fecha'] <= ref]
+            ev = max(antes, key=lambda c: c['fecha']) if antes else min(candidatos, key=lambda c: c['fecha'])
+            repetidos[texto(fila[1])].append(f'{texto(fila[0])} {pesos(monto)} al del {ev["fecha"]}')
         if not ev:
             sin_unir[texto(fila[1])].append(f'{texto(fila[0])} {pesos(monto)}')
             continue
@@ -95,6 +103,9 @@ def leer(xlsx):
         if pagado and (not pago or pago < ev['fecha']):
             pago = ev['fecha']
         ev['personal'].append({'nombre': nombre_app(fila[0]), 'monto': monto, 'pagadoEn': pago if pagado else None})
+    for nombre, gente in repetidos.items():
+        fechas = ', '.join(e['fecha'] for e in por_nombre[normalizar(nombre)])
+        avisos.append(f'Hay varios eventos con el mismo nombre "{nombre}" ({fechas}). Los pagos se asignaron por fecha: {"; ".join(gente)}. Revisalo.')
     for nombre, gente in sin_unir.items():
         avisos.append(f'Pagos de "{nombre}" sin evento en la hoja Eventos: {", ".join(gente)}. No se cargan hasta saber de qué evento son.')
     for ev in eventos:

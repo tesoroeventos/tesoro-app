@@ -84,10 +84,14 @@ function dialogoGastoGeneral({ gasto = null, mes, socios, alGuardar }) {
 
 function seccionGastosGenerales(mes, lista, socios) {
   const recargar = () => ir('#/finanzas');
-  const filas = lista.map((g) => el('div', { class: 'gasto-fila' },
+  const filas = lista.map((g) => g.deLaPlanilla ? el('div', { class: 'gasto-fila' },
+    el('div', { class: 'gasto-cuerpo' },
+      el('span', { class: 'gasto-concepto' }, g.concepto),
+      el('span', { class: 'gasto-linea' }, [fechaCorta(g.fecha), g.categoria, g.pagadoPor ? `Lo pagó ${g.pagadoPor.nombre}` : 'De la caja', 'De la planilla'].join(', '))),
+    el('span', { class: 'monto' }, pesos(g.monto))) : el('div', { class: 'gasto-fila' },
     el('button', { class: 'gasto-cuerpo gg-abrir', 'aria-label': `Editar ${g.concepto}`, onclick: () => dialogoGastoGeneral({ gasto: g, mes, socios, alGuardar: recargar }) },
       el('span', { class: 'gasto-concepto' }, g.concepto),
-      el('span', { class: 'gasto-linea' }, [fechaCorta(g.fecha), g.categoria, g.pagadoPor ? `Lo pagó ${g.pagadoPor.nombre}` : 'De la caja', g.deLaPlanilla ? 'De la planilla' : null].filter(Boolean).join(', '))),
+      el('span', { class: 'gasto-linea' }, [fechaCorta(g.fecha), g.categoria, g.pagadoPor ? `Lo pagó ${g.pagadoPor.nombre}` : 'De la caja'].join(', '))),
     el('span', { class: 'monto' }, pesos(g.monto)),
     el('button', { class: 'quitar', 'aria-label': `Borrar ${g.concepto}`, onclick: async () => {
       if (!(await confirmar('Borrar gasto general', `Se borra ${g.concepto} de ${pesos(g.monto)}.`, 'Borrar', true))) return;

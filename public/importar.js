@@ -33,6 +33,14 @@ function advertencias(p) {
     cajas.push(el('div', { class: 'carga-aviso' }, el('strong', {}, 'Ya están en la app y no se cargan'),
       p.duplicados.map((d) => el('p', {}, `${etiquetaDia(d.fecha)}: ${d.tipo}`))));
   }
+  if (p.pagosQueSeMantienen?.length) {
+    cajas.push(el('div', { class: 'carga-aviso' }, el('strong', {}, 'Pagos hechos en la app que se mantienen'),
+      el('p', { class: 'sub' }, 'El archivo los trae sin pagar, pero ya se pagaron desde la app. Quedan pagados.'),
+      p.pagosQueSeMantienen.map((x) => el('p', {}, `${etiquetaDia(x.fecha)}: ${x.tipo}, ${x.nombre}`))));
+  }
+  if (p.reemplaza.gastosGenerales) {
+    cajas.push(el('div', { class: 'carga-aviso' }, el('strong', {}, `Se reemplazan ${plural(p.reemplaza.gastosGenerales, 'gasto general cargado', 'gastos generales cargados')} antes`)));
+  }
   if (p.reemplaza.eventos) {
     cajas.push(el('div', { class: 'carga-aviso' }, el('strong', {}, `Se reemplazan ${plural(p.reemplaza.eventos, 'evento cargado', 'eventos cargados')} antes`),
       p.reemplaza.conCosasDeLaApp.length
@@ -55,13 +63,14 @@ export async function vistaCargar() {
     const sueltos = p.sueltos2026.length
       ? el('div', { class: 'carga-aviso' },
         el('strong', {}, `${plural(p.sueltos2026.length, 'evento', 'eventos')} de 2026 que no vinieron de una carga`),
-        p.sueltos2026.map((x) => el('p', {}, `${etiquetaDia(x.fecha)}: ${x.tipo}`)),
+        p.sueltos2026.map((x) => el('p', {}, `${etiquetaDia(x.fecha)}: ${x.tipo}${x.que.length ? ` (se pierde: ${x.que.join(', ')})` : ''}`)),
         el('label', { class: 'casilla' },
           el('input', { type: 'checkbox', checked: borrarSueltos, onchange: (e) => { borrarSueltos = e.target.checked; } }),
           'Borrar también estos eventos de 2026 que no vinieron de una carga'))
       : null;
     const cargar = async () => {
-      const texto = p.reemplaza.eventos ? `Se reemplazan ${plural(p.reemplaza.eventos, 'evento', 'eventos')} cargados antes.` : 'Se agregan a la app.';
+      const texto = [p.reemplaza.eventos ? `Se reemplazan ${plural(p.reemplaza.eventos, 'evento', 'eventos')} cargados antes.` : 'Se agregan a la app.',
+        borrarSueltos && p.sueltos2026.length ? `Además se borran ${plural(p.sueltos2026.length, 'evento', 'eventos')} de 2026 que no vinieron de una carga.` : null].filter(Boolean).join(' ');
       if (!(await confirmar(`Cargar ${plural(p.eventos, 'evento', 'eventos')}`, texto, 'Cargar'))) return;
       try {
         const r = await api('/importar', { metodo: 'POST', cuerpo: { paquete, borrarSueltos } });
