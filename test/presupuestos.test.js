@@ -93,6 +93,7 @@ test('ajustes se guardan y vuelven', async () => {
   const { app, tAd } = await preparar();
   const datos = { proximoNumero: 200, contacto: { matias: '549 3489 111111', lucas: '549 3489 222222', instagram: '@tesoro_eventos' },
     condiciones: { vigencia: '15 días', reserva: '30% de seña', cancelacion: 'La seña no se devuelve', formasPago: 'Efectivo o transferencia' },
+    condicionesMuni: { vigencia: '30 días', reserva: '', cancelacion: '', formasPago: 'Pago a 30 días' },
     lamina: { titulo: 'Material para la pantalla', items: ['Video MP4 1920x1080', 'Entregar 48 h antes'] } };
   await request(app).put('/api/ajustes/presupuestos').set(auth(tAd)).send(datos).expect(204);
   assert.deepEqual((await request(app).get('/api/ajustes/presupuestos').set(auth(tAd))).body, datos);
