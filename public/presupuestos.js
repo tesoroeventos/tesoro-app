@@ -79,10 +79,12 @@ export async function vistaFormularioPresupuesto(id) {
   const sugerencias = el('datalist', { id: 'servicios-sugeridos' }, SERVICIOS_SUGERIDOS.map((s) => el('option', { value: s })));
 
   const filas = el('div', { style: 'display: flex; flex-direction: column; gap: 8px' });
-  function agregarFila(s = { descripcion: '', monto: '' }) {
+  // soloDetalle: renglón de lo que incluye el servicio de arriba, sin casillero de precio.
+  function agregarFila(s = { descripcion: '', monto: '' }, soloDetalle = false) {
     const desc = el('input', { 'aria-label': 'Servicio', list: 'servicios-sugeridos', value: s.descripcion, placeholder: 'Sonido, Pantalla LED 3x2…', oninput: () => actualizar() });
     const monto = el('input', { 'aria-label': 'Total del servicio', class: 'plata', inputmode: 'numeric', value: s.monto === '' ? '' : String(s.monto), placeholder: '$', oninput: () => actualizar() });
-    const fila = el('div', { class: 'servicio-fila' }, desc, monto,
+    if (soloDetalle) { desc.placeholder = 'Qué incluye: equipo, operador…'; monto.hidden = true; }
+    const fila = el('div', { class: `servicio-fila${soloDetalle ? ' detalle solo-detalle' : ''}` }, desc, monto,
       el('button', { type: 'button', class: 'quitar', 'aria-label': 'Quitar servicio', onclick: () => {
         // Si es un título, se va con su detalle (los renglones sin precio que tiene abajo).
         if (!fila.classList.contains('detalle')) {
@@ -94,8 +96,10 @@ export async function vistaFormularioPresupuesto(id) {
     return desc;
   }
   // El detalle guardado vuelve como renglones sin precio debajo de su título.
-  (p?.servicios?.length ? p.servicios.flatMap((s) => [s, ...(s.detalle ?? []).map((d) => ({ descripcion: d, monto: '' }))]) : [{ descripcion: '', monto: '' }])
-    .forEach((s) => agregarFila(s));
+  if (p?.servicios?.length) {
+    for (const s of p.servicios) { agregarFila(s); (s.detalle ?? []).forEach((d) => agregarFila({ descripcion: d, monto: '' }, true)); }
+  } else agregarFila();
+  const botonDetalle = el('button', { type: 'button', class: 'subir', onclick: () => { agregarFila(undefined, true).focus(); actualizar(); } }, icono('mas'), 'Agregar detalle');
 
   // Un renglón sin monto, con un servicio con precio arriba, es detalle de ese servicio.
   const leerRenglones = () => [...filas.children].map((f) => {
@@ -122,6 +126,7 @@ export async function vistaFormularioPresupuesto(id) {
       if (esDetalle) texto.removeAttribute('list'); else texto.setAttribute('list', 'servicios-sugeridos');
       if (r.monto != null) hayTitulo = true;
     }
+    botonDetalle.hidden = !hayTitulo;
     const servicios = leerServicios();
     const suma = servicios.reduce((t, s) => t + (Number.isFinite(s.monto) ? s.monto : 0), 0);
     const desc = leerMonto(descuento.value);
@@ -179,7 +184,9 @@ export async function vistaFormularioPresupuesto(id) {
     campo('Fecha de emisión', fechaEmision),
     el('h2', { class: 'seccion', style: 'font-size: 20px; margin: 8px 0 0' }, 'Servicios'),
     filas, sugerencias,
-    el('button', { type: 'button', class: 'subir', onclick: () => { agregarFila().focus(); } }, icono('mas'), 'Agregar servicio'),
+    el('div', { class: 'botones-servicio' },
+      el('button', { type: 'button', class: 'subir', onclick: () => { agregarFila().focus(); actualizar(); } }, icono('mas'), 'Agregar servicio'),
+      botonDetalle),
     el('div', { class: 'fila-campos', style: 'align-items: flex-end' }, campo('Descuento', descuento), campo('Lámina de pantalla', lamina)),
     campo('Condiciones', condiciones),
     notaLamina,

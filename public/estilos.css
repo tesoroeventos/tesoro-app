@@ -459,3 +459,8 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .hoja.compacta .dp-servicio.con-detalle { padding-bottom: 3px; }
 .hoja.compacta .dp-detalles { padding-bottom: 6px; }
 .hoja.compacta .dp-detalle { font-size: 13px; line-height: 1.3; }
+
+.botones-servicio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.botones-servicio .subir[hidden] { display: none; }
+.botones-servicio:has(.subir[hidden]) { grid-template-columns: 1fr; }
+.servicio-fila.solo-detalle { grid-template-columns: minmax(0, 1fr) 40px; }

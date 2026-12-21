@@ -24,10 +24,12 @@ with sync_playwright() as p:
     pg.goto(B + '/#/presupuesto/nuevo'); pg.wait_for_selector('input[name=tipo]')
     pg.fill('input[name=tipo]', 'Fiesta de la Primavera'); pg.fill('input[name=cliente]', 'Club Náutico'); pg.fill('input[name=fecha_evento]', '2027-03-21')
     filas = pg.locator('.servicio-fila')
+    check('sin título no se ofrece agregar detalle', not pg.locator('button:text-is("Agregar detalle")').is_visible())
     for i, (d, m) in enumerate(RENGLONES):
-        if i: pg.click('text=Agregar servicio')
+        if i: pg.click('button:text-is("Agregar detalle")')
         filas.nth(i).locator('input').nth(0).fill(d)
         if m: filas.nth(i).locator('input').nth(1).fill(m)
+    check('el detalle nuevo no muestra precio', not filas.nth(1).locator('input').nth(1).is_visible())
     check('cinco renglones corridos como detalle', pg.locator('.servicio-fila.detalle').count() == 5)
     check('total en vivo', pg.inner_text('.total-vivo strong') == '$ 3.000.000')
     pg.screenshot(path=D + 'sd1-formulario.png', full_page=True)
@@ -43,7 +45,7 @@ with sync_playwright() as p:
     # Quitar un título se lleva su detalle
     pg.click('text=Editar'); pg.wait_for_selector('.servicio-fila')
     pg.click('text=Agregar servicio'); filas.nth(6).locator('input').nth(0).fill('Pantalla'); filas.nth(6).locator('input').nth(1).fill('500000')
-    pg.click('text=Agregar servicio'); filas.nth(7).locator('input').nth(0).fill('Pantalla 3x2')
+    pg.click('button:text-is("Agregar detalle")'); filas.nth(7).locator('input').nth(0).fill('Pantalla 3x2')
     filas.nth(6).locator('button.quitar').click()
     check('quitar un título se lleva su detalle', pg.locator('.servicio-fila').count() == 6 and pg.inner_text('.total-vivo strong') == '$ 3.000.000')
     b.close()
