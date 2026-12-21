@@ -51,6 +51,7 @@ const MIGRACIONES = [
     const pr = db.prepare('PRAGMA table_info(presupuestos)').all().map((c) => c.name);
     if (!pr.includes('fechas')) db.exec('ALTER TABLE presupuestos ADD COLUMN fechas TEXT');
     if (!pr.includes('condiciones')) db.exec("ALTER TABLE presupuestos ADD COLUMN condiciones TEXT NOT NULL DEFAULT 'generales'");
+    db.exec('CREATE INDEX IF NOT EXISTS eventos_parte_de ON eventos (parte_de)');
   },
 ];
 

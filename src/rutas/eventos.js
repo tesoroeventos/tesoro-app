@@ -168,6 +168,8 @@ export function rutasEventos() {
     const pagado = db.prepare(`SELECT p.id, p.nombre FROM asignaciones a JOIN personas p ON p.id = a.persona_id
       WHERE a.evento_id = ? AND a.pagado_en IS NOT NULL`).all(id).find((p) => !quedan.has(p.id));
     if (pagado) return res.status(409).json({ error: `A ${pagado.nombre} ya se le pagó este evento: no se lo puede sacar` });
+    const fila = db.prepare('SELECT parte_de FROM eventos WHERE id = ?').get(id);
+    if (fila.parte_de != null && datos.monto != null) return res.status(400).json({ error: 'El monto de un evento de varios días va en el día principal' });
     const pr = presupuestoDeEvento(db, id);
     if (pr) datos.monto = pr.total; // el monto lo pone el presupuesto
     db.transaction(() => {
@@ -176,6 +178,8 @@ export function rutasEventos() {
         const estadoPr = datos.estado === 'Cancelado' ? 'Cancelado' : 'Confirmado';
         db.prepare('UPDATE presupuestos SET estado = ?, actualizado = ? WHERE id = ? AND estado != ?').run(estadoPr, new Date().toISOString(), pr.id, estadoPr);
       }
+      // Cancelar el día principal cancela los otros días del evento.
+      if (datos.estado === 'Cancelado') db.prepare("UPDATE eventos SET estado = 'Cancelado', actualizado = ? WHERE parte_de = ?").run(new Date().toISOString(), id);
       db.prepare(`UPDATE eventos SET fecha = @fecha, estado = @estado, tipo = @tipo, cliente = @cliente, lugar = @lugar,
         servicio = @servicio, vehiculo = @vehiculo, observaciones = @observaciones, monto = @monto, actualizado = @ahora
         WHERE id = @id`).run({ ...datos, id, ahora: new Date().toISOString() });

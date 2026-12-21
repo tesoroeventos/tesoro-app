@@ -99,6 +99,7 @@ export function rutasFinanzas() {
     const id = Number(req.params.id);
     if (!d.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
     if (presupuestoDeEvento(d, id)) return res.status(409).json({ error: 'El monto lo pone el presupuesto' });
+    if (d.prepare('SELECT parte_de FROM eventos WHERE id = ?').get(id).parte_de != null) return res.status(400).json({ error: 'El monto de un evento de varios días va en el día principal' });
     const v = req.body?.monto === '' || req.body?.monto == null ? null : Number(req.body.monto);
     if (!montoValido(v)) return res.status(400).json({ error: 'El monto tiene que ser un número entero, sin centavos' });
     d.prepare('UPDATE eventos SET monto = ?, actualizado = ? WHERE id = ?').run(v, new Date().toISOString(), id);

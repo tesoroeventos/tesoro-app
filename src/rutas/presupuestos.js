@@ -41,6 +41,26 @@ const serviciosDe = (db, id) => db.prepare('SELECT descripcion, monto FROM presu
 // Fechas del presupuesto, ordenadas. Los presupuestos viejos solo tienen fecha_evento.
 export const fechasDe = (p) => (p.fechas ? JSON.parse(p.fechas) : p.fecha_evento ? [p.fecha_evento] : []);
 
+// Los otros días de un evento largo: uno por fecha, parte del principal (sin monto, para no contar la plata dos veces).
+// Si ese día ya estaba cargado en la agenda con el mismo nombre, sin monto ni presupuesto, se usa ese.
+function sumarDias(db, principalId, fechas, ahora) {
+  const principal = db.prepare('SELECT * FROM eventos WHERE id = ?').get(principalId);
+  const cubiertas = new Set([principal.fecha, ...db.prepare('SELECT fecha FROM eventos WHERE parte_de = ?').all(principalId).map((e) => e.fecha)]);
+  const candidatos = db.prepare(`SELECT e.id, e.tipo FROM eventos e WHERE e.fecha = ? AND e.id != ? AND e.parte_de IS NULL AND e.monto IS NULL
+    AND e.estado != 'Cancelado' AND NOT EXISTS (SELECT 1 FROM presupuestos p WHERE p.evento_id = e.id)
+    AND NOT EXISTS (SELECT 1 FROM eventos h WHERE h.parte_de = e.id) ORDER BY e.id`);
+  const usar = db.prepare("UPDATE eventos SET parte_de = ?, estado = 'Confirmado', actualizado = ? WHERE id = ?");
+  const nuevo = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, parte_de, creado, actualizado)
+    VALUES (?, 'Confirmado', ?, ?, ?, ?, ?, ?, ?, ?)`);
+  for (const f of fechas) {
+    if (cubiertas.has(f)) continue;
+    const ya = candidatos.all(f, principalId).find((e) => sinTildes(e.tipo).trim() === sinTildes(principal.tipo).trim());
+    if (ya) usar.run(principalId, ahora, ya.id);
+    else nuevo.run(f, principal.tipo, principal.cliente, principal.lugar, principal.servicio, principal.vehiculo, principalId, ahora, ahora);
+    cubiertas.add(f);
+  }
+}
+
 // Estado que se muestra: Señado y Cobrado salen de los cobros del evento enganchado.
 function estadoMostrado(db, p) {
   if (p.estado !== 'Confirmado' || !p.evento_id) return p.estado;
@@ -183,6 +203,8 @@ export function rutasPresupuestos() {
       if (p.evento_id) {
         db.prepare('UPDATE eventos SET monto = ?, actualizado = ? WHERE id = ?')
           .run(totalPresupuesto(servicios, datos.descuento), new Date().toISOString(), p.evento_id);
+        // Un día agregado a un presupuesto ya confirmado va directo a la agenda.
+        if (p.estado !== 'Cancelado') sumarDias(db, p.evento_id, JSON.parse(datos.fechas ?? '[]'), new Date().toISOString());
       }
     })();
     res.status(204).end();
@@ -197,7 +219,9 @@ export function rutasPresupuestos() {
     const ahora = new Date().toISOString();
     let eventoId = req.body?.evento_id == null || req.body.evento_id === '' ? null : Number(req.body.evento_id);
     if (eventoId != null) {
-      if (!db.prepare('SELECT 1 FROM eventos WHERE id = ?').get(eventoId)) return res.status(404).json({ error: 'No existe ese evento' });
+      const destino = db.prepare('SELECT parte_de FROM eventos WHERE id = ?').get(eventoId);
+      if (!destino) return res.status(404).json({ error: 'No existe ese evento' });
+      if (destino.parte_de != null) return res.status(409).json({ error: 'Ese evento es un día de otro evento: elegí el día principal o creá uno nuevo' });
       const otro = db.prepare('SELECT numero FROM presupuestos WHERE evento_id = ? AND id != ?').get(eventoId, p.id);
       if (otro) return res.status(409).json({ error: `Ese evento ya tiene el presupuesto ${String(otro.numero).padStart(5, '0')}` });
     } else if (p.evento_id) {
@@ -214,14 +238,7 @@ export function rutasPresupuestos() {
         db.prepare("UPDATE eventos SET estado = 'Confirmado', monto = ?, actualizado = ? WHERE id = ?").run(total, ahora, eventoId);
       }
       db.prepare("UPDATE presupuestos SET estado = 'Confirmado', evento_id = ?, actualizado = ? WHERE id = ?").run(eventoId, ahora, p.id);
-      // Los otros días: un evento por fecha, parte del principal (sin monto, para no contar la plata dos veces).
-      const principal = db.prepare('SELECT * FROM eventos WHERE id = ?').get(eventoId);
-      const yaEstan = new Set(db.prepare('SELECT fecha FROM eventos WHERE parte_de = ?').all(eventoId).map((e) => e.fecha));
-      const nuevoDia = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, parte_de, creado, actualizado)
-        VALUES (?, 'Confirmado', ?, ?, ?, ?, ?, ?, ?, ?)`);
-      for (const f of fechasDe(p)) {
-        if (f !== principal.fecha && !yaEstan.has(f)) nuevoDia.run(f, principal.tipo, principal.cliente, principal.lugar, principal.servicio, principal.vehiculo, eventoId, ahora, ahora);
-      }
+      sumarDias(db, eventoId, fechasDe(p), ahora);
     })();
     res.json({ eventoId });
   });

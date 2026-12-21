@@ -344,7 +344,9 @@ async function vistaFormulario(id) {
     el('div', { class: 'fila-campos' }, campo('Cliente', 'cliente', ev?.cliente), campo('Lugar', 'lugar', ev?.lugar)),
     el('div', { class: 'fila-campos' }, campo('Servicio', 'servicio', ev?.servicio), campo('Vehículo', 'vehiculo', ev?.vehiculo)),
     el('label', { class: 'campo' }, 'Notas para el equipo', observaciones),
-    ev?.presupuesto
+    ev && esOtroDia(ev)
+      ? el('div', { class: 'linea-plata' }, el('span', {}, 'Monto del evento', el('small', {}, 'Está en el ', el('a', { href: `#/evento/${ev.dias.principalId}` }, 'día principal'))), el('strong', {}, 'Otro día'))
+      : ev?.presupuesto
       ? el('div', { class: 'linea-plata' }, el('span', {}, 'Monto del evento', el('small', {}, 'Lo pone el ', el('a', { href: `#/presupuesto/${ev.presupuesto.id}` }, `presupuesto ${String(ev.presupuesto.numero).padStart(5, '0')}`))),
         el('strong', {}, ev.monto == null ? 'Sin monto' : pesos(ev.monto)))
       : campo('Monto del evento', 'monto', ev?.monto == null ? '' : pesos(ev.monto), { inputmode: 'numeric', placeholder: 'Si no tiene presupuesto, cargalo a mano',
