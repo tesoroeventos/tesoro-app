@@ -441,3 +441,9 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 /* Gastos generales del mes */
 .gg-abrir { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
 .cartel-historia { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--linea-suave); color: var(--tiza-2); font-size: 15px; line-height: 1.4; }
+
+/* Eventos de varios días */
+.marca-dia { font-size: 14px; color: var(--niebla); }
+.dia-fila { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.dia-fila input { flex: 1; }
+.dias-presupuesto + .subir { margin-top: 8px; }

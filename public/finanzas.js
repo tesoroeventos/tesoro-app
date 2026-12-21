@@ -34,9 +34,10 @@ function acceso(href, titulo, detalle, numero) {
 function filaEventoFinanzas(e) {
   return el('a', { class: 'evento', href: `#/finanzas/evento/${e.eventoId}` },
     el('div', { class: 'cuerpo' },
-      el('div', { class: 'arriba' }, el('span', { class: 'tipo' }, e.tipo), el('span', { class: `estado cobro-${e.estadoCobro.replace(' ', '-')}` }, e.estadoCobro)),
+      el('div', { class: 'arriba' }, el('span', { class: 'tipo' }, e.tipo), e.parteDe ? el('span', { class: 'estado' }, 'Otro día') : el('span', { class: `estado cobro-${e.estadoCobro.replace(' ', '-')}` }, e.estadoCobro)),
       el('span', { class: 'lugar' }, etiquetaDia(e.fecha), e.lugar ? `, ${e.lugar}` : ''),
-      el('span', { class: 'monto' }, e.ganancia == null ? 'Falta monto' : `Ganancia ${pesos(e.ganancia)}`),
+      e.parteDe ? el('span', { class: 'lugar' }, `El monto está en el día 1, ${etiquetaDia(e.parteDe.fecha)}`) : null,
+      el('span', { class: 'monto' }, e.ganancia == null ? 'Falta monto' : e.parteDe ? `Costo ${pesos(-e.ganancia)}` : `Ganancia ${pesos(e.ganancia)}`),
       e.faltanMontos ? el('span', { class: 'vencida', style: 'font-size: 14px' }, 'Faltan cargar pagos') : null));
 }
 
@@ -167,7 +168,10 @@ export async function vistaEventoFinanzas(id) {
 
   // Monto del evento
   let bloqueMonto;
-  if (c.historia) {
+  if (c.parteDe) {
+    bloqueMonto = el('div', { class: 'linea-plata' }, el('span', {}, 'Monto', el('small', {}, 'Está en el ', el('a', { href: `#/finanzas/evento/${c.parteDe.eventoId}` }, `día 1, ${etiquetaDia(c.parteDe.fecha)}`))),
+      el('strong', {}, 'Otro día'));
+  } else if (c.historia) {
     bloqueMonto = el('div', { class: 'linea-plata' }, el('span', {}, 'Monto', el('small', {}, 'De la planilla')), el('strong', {}, c.monto == null ? 'Sin monto' : pesos(c.monto)));
   } else if (c.presupuesto) {
     bloqueMonto = el('div', { class: 'linea-plata' }, el('span', {}, 'Monto', el('small', {}, 'Lo pone el ', el('a', { href: `#/presupuesto/${c.presupuesto.id}` }, `presupuesto ${numeroPresupuesto(c.presupuesto.numero)}`))),
@@ -252,7 +256,7 @@ export async function vistaEventoFinanzas(id) {
     c.historia ? el('p', { class: 'cartel-historia' }, 'Historia de 2026 (de la planilla). No se cambia: solo se registran cobros y se paga lo que se debe desde "A pagar al personal".') : null,
     sub('Cuenta'), cuenta,
     sub('Cobros', el('span', { class: `estado cobro-${c.estadoCobro.replace(' ', '-')}` }, c.estadoCobro)),
-    bloqueMonto, linea('Cobrado', pesos(c.cobrado)), cobros,
+    bloqueMonto, c.parteDe ? null : [linea('Cobrado', pesos(c.cobrado)), cobros],
     sub('Personal'), personal.length ? personal : el('p', { class: 'vacio' }, 'No hubo nadie asignado.'), guardarMontos,
     sub('Gastos', c.historia ? null : el('button', { class: 'boton borde chico', onclick: () => dialogoGasto({ eventoId: id, quienes, alGuardar: recargar }) }, 'Cargar gasto')),
     gastos.length ? gastos : el('p', { class: 'vacio' }, 'Sin gastos.'),

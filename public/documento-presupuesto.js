@@ -14,6 +14,12 @@ export function fechaCorta(texto) {
 }
 const fechaConDia = (texto) => `${DIAS[fechaLocal(texto).getDay()]} ${fechaCorta(texto)}`;
 
+// "Viernes 09/01/2027, Sábado 10/01/2027 y Domingo 11/01/2027"
+const textoFechas = (fechas) => {
+  const partes = fechas.map(fechaConDia);
+  return partes.length < 2 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`;
+};
+
 const instagram = (t) => (t ? (t.startsWith('@') ? t : `@${t}`) : null);
 
 function contacto(ajustes, clase) {
@@ -44,7 +50,7 @@ function hojaPresupuesto(p) {
         el('span', { class: 'dp-cifra' }, numeroPresupuesto(p.numero)),
         el('span', { class: 'dp-emision' }, `Emitido el ${fechaCorta(p.fechaEmision)}`))),
     el('div', { class: 'dp-cuerpo' },
-      p.fechaEvento ? el('div', {}, el('span', { class: 'dp-cinta' }, fechaConDia(p.fechaEvento))) : null,
+      p.fechaEvento ? el('div', {}, el('span', { class: 'dp-cinta' }, textoFechas(p.fechas?.length ? p.fechas : [p.fechaEvento]))) : null,
       el('div', { class: 'dp-datos' }, dato('Evento', p.tipo), dato('Cliente', p.cliente), dato('Lugar', p.lugar)),
       el('h2', { class: 'dp-titulo' }, 'Servicios'),
       el('div', { class: 'dp-servicios' },

@@ -15,7 +15,7 @@ function filaPresupuesto(p) {
     el('span', { class: 'medio' },
       el('span', { class: 'tipo' }, p.cliente || p.tipo),
       el('span', { class: 'sub' }, p.cliente ? p.tipo : 'Sin cliente'),
-      el('span', { class: 'servicio', style: 'font-size: 14px; color: var(--niebla)' }, p.fechaEvento ? etiquetaDia(p.fechaEvento) : 'Sin fecha')),
+      el('span', { class: 'servicio', style: 'font-size: 14px; color: var(--niebla)' }, p.fechaEvento ? `${etiquetaDia(p.fechaEvento)}${p.fechas?.length > 1 ? ` +${p.fechas.length - 1}` : ''}` : 'Sin fecha')),
     el('span', { class: 'derecha' },
       el('span', { class: 'monto' }, pesos(p.total)),
       el('span', { class: ESTADO_CLASE(p.estado) }, p.estado)));
@@ -51,7 +51,19 @@ export async function vistaFormularioPresupuesto(id) {
   const tipo = el('input', { name: 'tipo', value: p?.tipo ?? '', required: true, placeholder: 'Casamiento, cumpleaños de 15…' });
   const cliente = el('input', { name: 'cliente', value: p?.cliente ?? '', placeholder: 'Nombre del cliente' });
   const lugar = el('input', { name: 'lugar', value: p?.lugar ?? '', placeholder: 'Salón, quinta, dirección' });
-  const fechaEvento = el('input', { name: 'fecha_evento', type: 'date', value: p?.fechaEvento ?? '' });
+  // Fechas: una fila por día. La primera conserva el name fecha_evento.
+  const dias = el('div', { class: 'dias-presupuesto' });
+  const agregarDia = (valor = '') => {
+    const entrada = el('input', { type: 'date', class: 'dia-fecha', value: valor, 'aria-label': 'Día del evento' });
+    const fila = el('div', { class: 'dia-fila' }, entrada,
+      el('button', { type: 'button', class: 'quitar', 'aria-label': 'Quitar día', onclick: () => { if (dias.children.length > 1) fila.remove(); else entrada.value = ''; nombrarDias(); } }, icono('cruz')));
+    dias.append(fila);
+    nombrarDias();
+    return entrada;
+  };
+  const nombrarDias = () => [...dias.querySelectorAll('input')].forEach((x, i) => { if (i === 0) x.name = 'fecha_evento'; else x.removeAttribute('name'); x.setAttribute('aria-label', `Día ${i + 1} del evento`); });
+  (p?.fechas?.length ? p.fechas : ['']).forEach((f) => agregarDia(f));
+  const leerFechas = () => [...dias.querySelectorAll('input')].map((x) => x.value).filter(Boolean);
   const fechaEmision = el('input', { name: 'fecha_emision', type: 'date', value: p?.fechaEmision ?? hoyTexto() });
   const descuento = el('input', { name: 'descuento', inputmode: 'numeric', value: p?.descuento ? String(p.descuento) : '', placeholder: '0', class: 'plata', oninput: () => actualizar() });
   const lamina = el('select', { name: 'lamina', onchange: () => actualizar() },
@@ -97,7 +109,7 @@ export async function vistaFormularioPresupuesto(id) {
     if (malo) { error.textContent = !malo.descripcion ? 'Hay un servicio con monto y sin descripción.' : `Revisá el monto de "${malo.descripcion}": va en pesos, sin centavos.`; return; }
     const desc = leerMonto(descuento.value);
     if (Number.isNaN(desc)) { error.textContent = 'El descuento va en pesos, sin centavos.'; return; }
-    const cuerpo = { tipo: tipo.value, cliente: cliente.value, lugar: lugar.value, fecha_evento: fechaEvento.value || null, fecha_emision: fechaEmision.value || null, descuento: desc ?? 0, lamina: lamina.value, servicios };
+    const cuerpo = { tipo: tipo.value, cliente: cliente.value, lugar: lugar.value, fechas: leerFechas(), fecha_emision: fechaEmision.value || null, descuento: desc ?? 0, lamina: lamina.value, servicios };
     const boton = form.querySelector('button[type="submit"]');
     boton.disabled = true;
     try {
@@ -124,7 +136,9 @@ export async function vistaFormularioPresupuesto(id) {
     campo('Evento', tipo),
     campo('Cliente', cliente),
     campo('Lugar', lugar),
-    el('div', { class: 'fila-campos' }, campo('Fecha del evento', fechaEvento), campo('Fecha de emisión', fechaEmision)),
+    el('div', { class: 'campo' }, 'Fechas del evento', dias,
+      el('button', { type: 'button', class: 'subir', onclick: () => { agregarDia().focus(); } }, icono('mas'), 'Agregar día')),
+    campo('Fecha de emisión', fechaEmision),
     el('h2', { class: 'seccion', style: 'font-size: 20px; margin: 8px 0 0' }, 'Servicios'),
     filas, sugerencias,
     el('button', { type: 'button', class: 'subir', onclick: () => { agregarFila().focus(); } }, icono('mas'), 'Agregar servicio'),

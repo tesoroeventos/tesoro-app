@@ -127,16 +127,18 @@ async function traerAgenda() {
   }
 }
 
+const esOtroDia = (ev) => !!ev.dias && ev.dias.principalId !== ev.id;
 const esMio = (ev) => sesion.personaId != null && ev.personal.some((p) => p.id === sesion.personaId);
 
 function filaEvento(ev, mio, actual) {
   return el('a', { class: `evento${ev.estado === 'Cancelado' ? ' cancelado' : ''}`, href: `#/evento/${ev.id}`, 'aria-current': actual ? 'page' : null },
     el('div', { class: 'cuerpo' },
       el('div', { class: 'arriba' }, el('span', { class: 'tipo' }, ev.tipo), el('span', { class: `estado ${ev.estado}` }, ev.estado)),
+      ev.dias ? el('span', { class: 'marca-dia' }, `Día ${ev.dias.numero} de ${ev.dias.total}`) : null,
       ev.lugar ? el('span', { class: 'lugar' }, ev.lugar) : null,
       ev.tieneHoja ? el('span', { class: 'marca-hoja' }, icono('lista'), 'Tiene hoja de ruta') : null,
       ev.servicio ? el('span', { class: 'servicio' }, ev.servicio) : null,
-      esSocio() ? el('span', { class: 'monto' }, ev.monto == null ? 'Falta monto' : pesos(ev.monto)) : null,
+      esSocio() ? el('span', { class: 'monto' }, ev.monto != null ? pesos(ev.monto) : esOtroDia(ev) ? 'El monto está en el día 1' : 'Falta monto') : null,
       ev.personal.length ? el('div', { class: 'chips' }, ev.personal.map((p) => el('span', { class: `chip${p.id === sesion.personaId ? ' yo' : ''}` }, p.nombre))) : null),
   );
 }
@@ -212,13 +214,15 @@ async function vistaDetalle(id) {
   const ev = await api(`/eventos/${id}`);
   const mio = esMio(ev);
   const datos = [['Cliente', ev.cliente], ['Lugar', ev.lugar], ['Servicio', ev.servicio], ['Vehículo', ev.vehiculo], ['Notas', ev.observaciones]];
-  if (esSocio()) datos.push(['Monto', ev.monto == null ? 'Falta cargar' : pesos(ev.monto)]);
+  if (esSocio()) datos.push(['Monto', ev.monto != null ? pesos(ev.monto) : esOtroDia(ev) ? 'Está en el día 1' : 'Falta cargar']);
   const gastos = mio && !esSocio() ? await seccionMisGastos(ev, () => ir(location.hash)) : null;
   const botonRider = ev.tieneRider ? el('button', { class: 'boton primario ancho', onclick: (e) => bajarRider(ev.id, e.currentTarget) }, icono('bajar'), 'Bajar rider') : null;
   return el('section', { class: 'detalle' },
     el('a', { class: 'volver', href: '#/' }, icono('atras'), 'Agenda'),
     el('div', {}, el('span', { class: `cinta${mio ? ' mia' : ''}` }, etiquetaDia(ev.fecha))),
     el('h1', {}, ev.tipo),
+    ev.dias ? el('p', { class: 'marca-dia', style: 'margin: 0 0 6px' }, `Día ${ev.dias.numero} de ${ev.dias.total}`,
+      esOtroDia(ev) ? el('a', { href: `#/evento/${ev.dias.principalId}`, style: 'margin-left: 8px' }, 'Ver el día 1') : null) : null,
     el('span', { class: `estado ${ev.estado}`, style: 'font-size: 15px' }, ev.estado),
     el('dl', { class: 'datos' }, datos.filter(([, v]) => v).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])),
     el('h2', { class: 'seccion', style: 'font-size: 20px' }, 'Van'),
