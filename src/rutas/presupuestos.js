@@ -36,7 +36,8 @@ export function llevaLamina({ lamina, servicios }) {
   return servicios.some((s) => sinTildes(s.descripcion).includes('pantalla'));
 }
 
-const serviciosDe = (db, id) => db.prepare('SELECT descripcion, monto FROM presupuesto_servicios WHERE presupuesto_id = ? ORDER BY orden').all(id);
+const serviciosDe = (db, id) => db.prepare('SELECT descripcion, monto, detalle FROM presupuesto_servicios WHERE presupuesto_id = ? ORDER BY orden').all(id)
+  .map((s) => ({ ...s, detalle: s.detalle ? JSON.parse(s.detalle) : [] }));
 
 // Fechas del presupuesto, ordenadas. Los presupuestos viejos solo tienen fecha_evento.
 export const fechasDe = (p) => (p.fechas ? JSON.parse(p.fechas) : p.fecha_evento ? [p.fecha_evento] : []);
@@ -110,7 +111,9 @@ function validar(body) {
     const monto = Number(s?.monto);
     if (!descripcion) return { error: 'Cada servicio necesita una descripción' };
     if (!Number.isInteger(monto) || monto < 0) return { error: `El monto de "${descripcion}" no es válido` };
-    servicios.push({ descripcion, monto });
+    const detalle = s.detalle ?? [];
+    if (!Array.isArray(detalle) || detalle.some((d) => typeof d !== 'string')) return { error: `El detalle de "${descripcion}" no es válido` };
+    servicios.push({ descripcion, monto, detalle: detalle.map((d) => d.trim()).filter(Boolean) });
   }
   const lamina = ['auto', 'si', 'no'].includes(body.lamina) ? body.lamina : 'auto';
   // Condiciones: si no se eligen, las de la municipalidad cuando el cliente lo dice.
@@ -122,8 +125,8 @@ function validar(body) {
 
 function guardarServicios(db, id, servicios) {
   db.prepare('DELETE FROM presupuesto_servicios WHERE presupuesto_id = ?').run(id);
-  const ins = db.prepare('INSERT INTO presupuesto_servicios (presupuesto_id, orden, descripcion, monto) VALUES (?, ?, ?, ?)');
-  servicios.forEach((s, i) => ins.run(id, i, s.descripcion, s.monto));
+  const ins = db.prepare('INSERT INTO presupuesto_servicios (presupuesto_id, orden, descripcion, monto, detalle) VALUES (?, ?, ?, ?, ?)');
+  servicios.forEach((s, i) => ins.run(id, i, s.descripcion, s.monto, s.detalle?.length ? JSON.stringify(s.detalle) : null));
 }
 
 export function crearPresupuesto(db, datos, servicios) {

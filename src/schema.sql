@@ -90,7 +90,8 @@ CREATE TABLE IF NOT EXISTS presupuesto_servicios (
   presupuesto_id INTEGER NOT NULL REFERENCES presupuestos(id) ON DELETE CASCADE,
   orden INTEGER NOT NULL,
   descripcion TEXT NOT NULL,
-  monto INTEGER NOT NULL
+  monto INTEGER NOT NULL,
+  detalle TEXT
 );
 CREATE TABLE IF NOT EXISTS cobros (
   id INTEGER PRIMARY KEY,

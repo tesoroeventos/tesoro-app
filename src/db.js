@@ -53,6 +53,11 @@ const MIGRACIONES = [
     if (!pr.includes('condiciones')) db.exec("ALTER TABLE presupuestos ADD COLUMN condiciones TEXT NOT NULL DEFAULT 'generales'");
     db.exec('CREATE INDEX IF NOT EXISTS eventos_parte_de ON eventos (parte_de)');
   },
+  // 5: detalle de cada servicio del presupuesto (lo que incluye, sin precio).
+  (db) => {
+    const cols = db.prepare('PRAGMA table_info(presupuesto_servicios)').all().map((c) => c.name);
+    if (!cols.includes('detalle')) db.exec('ALTER TABLE presupuesto_servicios ADD COLUMN detalle TEXT');
+  },
 ];
 
 function migrar(db) {
