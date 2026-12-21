@@ -14,9 +14,10 @@ export function fechaCorta(texto) {
 }
 const fechaConDia = (texto) => `${DIAS[fechaLocal(texto).getDay()]} ${fechaCorta(texto)}`;
 
-// "Viernes 09/01/2027, Sábado 10/01/2027 y Domingo 11/01/2027"
+// "Sábado 09/01, Domingo 10/01 y Lunes 11/01/2027": si todos son del mismo año, el año va solo al final.
 const textoFechas = (fechas) => {
-  const partes = fechas.map(fechaConDia);
+  const mismoAnio = fechas.every((f) => f.slice(0, 4) === fechas[0].slice(0, 4));
+  const partes = fechas.map((f, i) => (mismoAnio && i < fechas.length - 1 ? fechaConDia(f).replace(/\/\d{4}$/, '') : fechaConDia(f)));
   return partes.length < 2 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`;
 };
 
@@ -34,11 +35,12 @@ function contacto(ajustes, clase) {
 function hojaPresupuesto(p) {
   const { ajustes } = p;
   const subtotal = p.servicios.reduce((s, x) => s + x.monto, 0);
+  const juego = p.condiciones === 'municipalidad' ? ajustes.condicionesMuni : ajustes.condiciones;
   const condiciones = [
-    ['Vigencia', ajustes.condiciones.vigencia],
-    ['Reserva', ajustes.condiciones.reserva],
-    ['Cancelación', ajustes.condiciones.cancelacion],
-    ['Formas de pago', ajustes.condiciones.formasPago],
+    ['Vigencia', juego.vigencia],
+    ['Reserva', juego.reserva],
+    ['Cancelación', juego.cancelacion],
+    ['Formas de pago', juego.formasPago],
   ].filter(([, v]) => v);
   const dato = (etiqueta, valor) => (valor ? el('div', { class: 'dp-dato' }, el('span', { class: 'dp-etiqueta' }, etiqueta), el('span', { class: 'dp-valor' }, valor)) : null);
 

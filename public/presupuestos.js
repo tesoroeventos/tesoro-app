@@ -49,7 +49,13 @@ export async function vistaFormularioPresupuesto(id) {
   const error = el('p', { class: 'error', role: 'alert' });
   const campo = (etiqueta, control) => el('label', { class: 'campo' }, etiqueta, control);
   const tipo = el('input', { name: 'tipo', value: p?.tipo ?? '', required: true, placeholder: 'Casamiento, cumpleaños de 15…' });
-  const cliente = el('input', { name: 'cliente', value: p?.cliente ?? '', placeholder: 'Nombre del cliente' });
+  const esMuni = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('municipalidad');
+  // Si el cliente dice "Municipalidad", se eligen sus condiciones, salvo que se hayan elegido a mano.
+  let condicionesTocadas = !!p;
+  const condiciones = el('select', { name: 'condiciones', onchange: () => { condicionesTocadas = true; } },
+    [['generales', 'Generales'], ['municipalidad', 'Municipalidad']].map(([v, t]) => el('option', { value: v, selected: (p?.condiciones ?? 'generales') === v }, t)));
+  const cliente = el('input', { name: 'cliente', value: p?.cliente ?? '', placeholder: 'Nombre del cliente',
+    oninput: () => { if (!condicionesTocadas) condiciones.value = esMuni(cliente.value) ? 'municipalidad' : 'generales'; } });
   const lugar = el('input', { name: 'lugar', value: p?.lugar ?? '', placeholder: 'Salón, quinta, dirección' });
   // Fechas: una fila por día. La primera conserva el name fecha_evento.
   const dias = el('div', { class: 'dias-presupuesto' });
@@ -109,7 +115,7 @@ export async function vistaFormularioPresupuesto(id) {
     if (malo) { error.textContent = !malo.descripcion ? 'Hay un servicio con monto y sin descripción.' : `Revisá el monto de "${malo.descripcion}": va en pesos, sin centavos.`; return; }
     const desc = leerMonto(descuento.value);
     if (Number.isNaN(desc)) { error.textContent = 'El descuento va en pesos, sin centavos.'; return; }
-    const cuerpo = { tipo: tipo.value, cliente: cliente.value, lugar: lugar.value, fechas: leerFechas(), fecha_emision: fechaEmision.value || null, descuento: desc ?? 0, lamina: lamina.value, servicios };
+    const cuerpo = { tipo: tipo.value, cliente: cliente.value, lugar: lugar.value, fechas: leerFechas(), fecha_emision: fechaEmision.value || null, descuento: desc ?? 0, lamina: lamina.value, condiciones: condiciones.value, servicios };
     const boton = form.querySelector('button[type="submit"]');
     boton.disabled = true;
     try {
@@ -143,6 +149,7 @@ export async function vistaFormularioPresupuesto(id) {
     filas, sugerencias,
     el('button', { type: 'button', class: 'subir', onclick: () => { agregarFila().focus(); } }, icono('mas'), 'Agregar servicio'),
     el('div', { class: 'fila-campos', style: 'align-items: flex-end' }, campo('Descuento', descuento), campo('Lámina de pantalla', lamina)),
+    campo('Condiciones', condiciones),
     notaLamina,
     el('div', { class: 'total-vivo' }, el('span', {}, 'Total'), totalVivo),
     error,
@@ -345,6 +352,10 @@ export async function vistaAjustesPresupuestos() {
   const reserva = texto('reserva', a.condiciones.reserva, 'La fecha se reserva con una seña del…');
   const cancelacion = texto('cancelacion', a.condiciones.cancelacion, 'Si se cancela…');
   const formasPago = texto('formasPago', a.condiciones.formasPago, 'Efectivo o transferencia…');
+  const vigenciaMuni = texto('vigenciaMuni', a.condicionesMuni.vigencia, 'Este presupuesto vale por 30 días.');
+  const reservaMuni = texto('reservaMuni', a.condicionesMuni.reserva, 'Vacío si no se pide seña');
+  const cancelacionMuni = texto('cancelacionMuni', a.condicionesMuni.cancelacion, '');
+  const formasPagoMuni = texto('formasPagoMuni', a.condicionesMuni.formasPago, 'Pago a 30 días de presentada la factura…');
   const titulo = entrada('titulo', a.lamina.titulo);
   const items = el('textarea', { name: 'items', style: 'min-height: 160px', placeholder: 'Resolución: 1920 x 1080\nFormato: MP4 (H.264)\nEntregar: hasta 48 h antes del evento' }, a.lamina.items.join('\n'));
 
@@ -359,6 +370,7 @@ export async function vistaAjustesPresupuestos() {
         proximoNumero: n,
         contacto: { matias: matias.value, lucas: lucas.value, instagram: insta.value },
         condiciones: { vigencia: vigencia.value, reserva: reserva.value, cancelacion: cancelacion.value, formasPago: formasPago.value },
+        condicionesMuni: { vigencia: vigenciaMuni.value, reserva: reservaMuni.value, cancelacion: cancelacionMuni.value, formasPago: formasPagoMuni.value },
         lamina: { titulo: titulo.value, items: items.value.split('\n') },
       } });
       aviso('Ajustes guardados');
@@ -378,6 +390,9 @@ export async function vistaAjustesPresupuestos() {
     campo('Instagram', insta),
     subtitulo('Condiciones'),
     campo('Vigencia', vigencia), campo('Reserva', reserva), campo('Cancelación', cancelacion), campo('Formas de pago', formasPago),
+    subtitulo('Condiciones para la municipalidad'),
+    el('p', { class: 'nota' }, 'Salen en los presupuestos que tienen elegidas las condiciones de la municipalidad. Lo que quede vacío no sale.'),
+    campo('Vigencia', vigenciaMuni), campo('Reserva', reservaMuni), campo('Cancelación', cancelacionMuni), campo('Formas de pago', formasPagoMuni),
     subtitulo('Lámina de la pantalla LED'),
     campo('Título', titulo),
     campo('Formatos, uno por renglón', items),

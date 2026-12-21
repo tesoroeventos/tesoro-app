@@ -6,6 +6,7 @@ const AJUSTES_INICIALES = {
   proximoNumero: 160, // la PWA anterior llegó al 00159
   contacto: { matias: '', lucas: '', instagram: '' },
   condiciones: { vigencia: '', reserva: '', cancelacion: '', formasPago: '' },
+  condicionesMuni: { vigencia: '', reserva: '', cancelacion: '', formasPago: '' },
   lamina: { titulo: 'Material para la pantalla LED', items: [] },
 };
 
@@ -16,6 +17,7 @@ export function leerAjustesPresupuestos(db) {
     proximoNumero: guardado.proximoNumero ?? AJUSTES_INICIALES.proximoNumero,
     contacto: { ...AJUSTES_INICIALES.contacto, ...guardado.contacto },
     condiciones: { ...AJUSTES_INICIALES.condiciones, ...guardado.condiciones },
+    condicionesMuni: { ...AJUSTES_INICIALES.condicionesMuni, ...guardado.condicionesMuni },
     lamina: { ...AJUSTES_INICIALES.lamina, ...guardado.lamina },
   };
 }
@@ -61,7 +63,7 @@ export function armarPresupuesto(db, p, { completo = false } = {}) {
     total: totalPresupuesto(servicios, p.descuento), estado: estadoMostrado(db, p), eventoId: p.evento_id,
   };
   if (!completo) return base;
-  return { ...base, lamina: p.lamina, servicios, llevaLamina: llevaLamina({ lamina: p.lamina, servicios }), ajustes: leerAjustesPresupuestos(db) };
+  return { ...base, lamina: p.lamina, condiciones: p.condiciones, servicios, llevaLamina: llevaLamina({ lamina: p.lamina, servicios }), ajustes: leerAjustesPresupuestos(db) };
 }
 
 function validar(body) {
@@ -91,7 +93,11 @@ function validar(body) {
     servicios.push({ descripcion, monto });
   }
   const lamina = ['auto', 'si', 'no'].includes(body.lamina) ? body.lamina : 'auto';
-  return { datos: { tipo, cliente: texto(body.cliente), lugar: texto(body.lugar), fecha_evento: fechaEvento, fechas: fechas.length ? JSON.stringify(fechas) : null, fecha_emision: fechaEmision, descuento, lamina }, servicios };
+  // Condiciones: si no se eligen, las de la municipalidad cuando el cliente lo dice.
+  let condiciones = body.condiciones;
+  if (condiciones == null || condiciones === '') condiciones = sinTildes(body.cliente ?? '').includes('municipalidad') ? 'municipalidad' : 'generales';
+  if (!['generales', 'municipalidad'].includes(condiciones)) return { error: 'Las condiciones no son válidas' };
+  return { datos: { tipo, cliente: texto(body.cliente), lugar: texto(body.lugar), fecha_evento: fechaEvento, fechas: fechas.length ? JSON.stringify(fechas) : null, fecha_emision: fechaEmision, descuento, lamina, condiciones }, servicios };
 }
 
 function guardarServicios(db, id, servicios) {
@@ -106,8 +112,8 @@ export function crearPresupuesto(db, datos, servicios) {
     const usado = db.prepare('SELECT max(numero) m FROM presupuestos').get().m ?? 0;
     const numero = Math.max(aj.proximoNumero, usado + 1);
     const ahora = new Date().toISOString();
-    const info = db.prepare(`INSERT INTO presupuestos (numero, tipo, cliente, lugar, fecha_evento, fechas, fecha_emision, descuento, lamina, creado, actualizado)
-      VALUES (@numero, @tipo, @cliente, @lugar, @fecha_evento, @fechas, @fecha_emision, @descuento, @lamina, @ahora, @ahora)`).run({ fechas: null, ...datos, numero, ahora });
+    const info = db.prepare(`INSERT INTO presupuestos (numero, tipo, cliente, lugar, fecha_evento, fechas, fecha_emision, descuento, lamina, condiciones, creado, actualizado)
+      VALUES (@numero, @tipo, @cliente, @lugar, @fecha_evento, @fechas, @fecha_emision, @descuento, @lamina, @condiciones, @ahora, @ahora)`).run({ fechas: null, condiciones: 'generales', ...datos, numero, ahora });
     const id = Number(info.lastInsertRowid);
     guardarServicios(db, id, servicios);
     guardarAjustes(db, { ...aj, proximoNumero: numero + 1 });
@@ -137,6 +143,7 @@ export function rutasPresupuestos() {
       proximoNumero: b.proximoNumero !== undefined ? Number(b.proximoNumero) : actual.proximoNumero,
       contacto: b.contacto ? limpio(b.contacto, ['matias', 'lucas', 'instagram']) : actual.contacto,
       condiciones: b.condiciones ? limpio(b.condiciones, ['vigencia', 'reserva', 'cancelacion', 'formasPago']) : actual.condiciones,
+      condicionesMuni: b.condicionesMuni ? limpio(b.condicionesMuni, ['vigencia', 'reserva', 'cancelacion', 'formasPago']) : actual.condicionesMuni,
       lamina: b.lamina ? { titulo: String(b.lamina.titulo ?? '').trim(), items: (Array.isArray(b.lamina.items) ? b.lamina.items : []).map((i) => String(i).trim()).filter(Boolean) } : actual.lamina,
     });
     res.status(204).end();
@@ -170,7 +177,7 @@ export function rutasPresupuestos() {
     if (error) return res.status(400).json({ error });
     db.transaction(() => {
       db.prepare(`UPDATE presupuestos SET tipo = @tipo, cliente = @cliente, lugar = @lugar, fecha_evento = @fecha_evento, fechas = @fechas,
-        fecha_emision = @fecha_emision, descuento = @descuento, lamina = @lamina, actualizado = @ahora WHERE id = @id`)
+        fecha_emision = @fecha_emision, descuento = @descuento, lamina = @lamina, condiciones = @condiciones, actualizado = @ahora WHERE id = @id`)
         .run({ ...datos, id: p.id, ahora: new Date().toISOString() });
       guardarServicios(db, p.id, servicios);
       if (p.evento_id) {
@@ -235,8 +242,8 @@ export function rutasPresupuestos() {
     const db = req.app.locals.db;
     const p = leer(req, res);
     if (!p) return;
-    const { tipo, cliente, lugar, fecha_evento, fechas, descuento, lamina } = p;
-    res.status(201).json(crearPresupuesto(db, { tipo, cliente, lugar, fecha_evento, fechas, fecha_emision: hoyAR(), descuento, lamina }, serviciosDe(db, p.id)));
+    const { tipo, cliente, lugar, fecha_evento, fechas, descuento, lamina, condiciones } = p;
+    res.status(201).json(crearPresupuesto(db, { tipo, cliente, lugar, fecha_evento, fechas, fecha_emision: hoyAR(), descuento, lamina, condiciones }, serviciosDe(db, p.id)));
   });
 
   r.delete('/presupuestos/:id', requiereAdmin, (req, res) => {
