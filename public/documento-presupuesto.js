@@ -56,7 +56,10 @@ function hojaPresupuesto(p) {
       el('div', { class: 'dp-datos' }, dato('Evento', p.tipo), dato('Cliente', p.cliente), dato('Lugar', p.lugar)),
       el('h2', { class: 'dp-titulo' }, 'Servicios'),
       el('div', { class: 'dp-servicios' },
-        p.servicios.map((s) => el('div', { class: 'dp-servicio' }, el('span', {}, s.descripcion), el('span', { class: 'dp-plata' }, pesos(s.monto))))),
+        p.servicios.flatMap((s) => [
+          el('div', { class: `dp-servicio${s.detalle?.length ? ' con-detalle' : ''}` }, el('span', {}, s.descripcion), el('span', { class: 'dp-plata' }, pesos(s.monto))),
+          s.detalle?.length ? el('ul', { class: 'dp-detalles' }, s.detalle.map((d) => el('li', { class: 'dp-detalle' }, d))) : null,
+        ].filter(Boolean))),
       p.descuento ? el('div', { class: 'dp-cuentas' },
         el('div', { class: 'dp-servicio dp-sub' }, el('span', {}, 'Subtotal'), el('span', { class: 'dp-plata' }, pesos(subtotal))),
         el('div', { class: 'dp-servicio dp-sub' }, el('span', {}, 'Descuento'), el('span', { class: 'dp-plata' }, `− ${pesos(p.descuento)}`))) : null,

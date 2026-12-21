@@ -4,7 +4,7 @@ import { etiquetaDia, hoyTexto } from './fechas-app.js';
 import { el, icono, aviso, ErrorApi, api, ir, abrirDialogo, cerrarDialogo, confirmar } from './base.js';
 import { armarDocumento, numeroPresupuesto } from './documento-presupuesto.js';
 
-const SERVICIOS_SUGERIDOS = ['Sonido', 'Iluminación', 'DJ', 'Pantalla LED', 'Sonido e iluminación'];
+const SERVICIOS_SUGERIDOS = ['Sonido', 'Iluminación', 'Pantalla', 'Alquiler', 'Sonido e iluminación', 'Sonido, iluminación y pantalla'];
 const ESTADO_CLASE = (estado) => `estado pre-${estado}`;
 let busqueda = '';
 
@@ -87,14 +87,35 @@ export async function vistaFormularioPresupuesto(id) {
     filas.append(fila);
     return desc;
   }
-  (p?.servicios?.length ? p.servicios : [{ descripcion: '', monto: '' }]).forEach((s) => agregarFila(s));
+  // El detalle guardado vuelve como renglones sin precio debajo de su título.
+  (p?.servicios?.length ? p.servicios.flatMap((s) => [s, ...(s.detalle ?? []).map((d) => ({ descripcion: d, monto: '' }))]) : [{ descripcion: '', monto: '' }])
+    .forEach((s) => agregarFila(s));
 
-  const leerServicios = () => [...filas.children].map((f) => {
+  // Un renglón sin monto, con un servicio con precio arriba, es detalle de ese servicio.
+  const leerRenglones = () => [...filas.children].map((f) => {
     const [d, m] = f.querySelectorAll('input');
-    return { descripcion: d.value.trim(), monto: leerMonto(m.value) };
-  }).filter((s) => s.descripcion || s.monto != null);
+    return { fila: f, descripcion: d.value.trim(), monto: leerMonto(m.value) };
+  });
+  const leerServicios = () => {
+    const servicios = [];
+    for (const r of leerRenglones()) {
+      if (!r.descripcion && r.monto == null) continue;
+      if (r.monto == null && servicios.length) servicios.at(-1).detalle.push(r.descripcion);
+      else servicios.push({ descripcion: r.descripcion, monto: r.monto, detalle: [] });
+    }
+    return servicios;
+  };
 
   function actualizar() {
+    let hayTitulo = false;
+    for (const r of leerRenglones()) {
+      const esDetalle = hayTitulo && r.monto == null;
+      r.fila.classList.toggle('detalle', esDetalle);
+      // Las sugerencias son títulos: en un renglón de detalle molestan.
+      const texto = r.fila.querySelector('input');
+      if (esDetalle) texto.removeAttribute('list'); else texto.setAttribute('list', 'servicios-sugeridos');
+      if (r.monto != null) hayTitulo = true;
+    }
     const servicios = leerServicios();
     const suma = servicios.reduce((t, s) => t + (Number.isFinite(s.monto) ? s.monto : 0), 0);
     const desc = leerMonto(descuento.value);
@@ -112,7 +133,12 @@ export async function vistaFormularioPresupuesto(id) {
     const servicios = leerServicios();
     if (!servicios.length) { error.textContent = 'Cargá al menos un servicio.'; return; }
     const malo = servicios.find((s) => !s.descripcion || s.monto == null || Number.isNaN(s.monto));
-    if (malo) { error.textContent = !malo.descripcion ? 'Hay un servicio con monto y sin descripción.' : `Revisá el monto de "${malo.descripcion}": va en pesos, sin centavos.`; return; }
+    if (malo) {
+      error.textContent = !malo.descripcion ? 'Hay un servicio con monto y sin descripción.'
+        : malo.monto == null ? `Falta el precio de "${malo.descripcion}": el primer renglón es el título del servicio.`
+          : `Revisá el monto de "${malo.descripcion}": va en pesos, sin centavos.`;
+      return;
+    }
     const desc = leerMonto(descuento.value);
     if (Number.isNaN(desc)) { error.textContent = 'El descuento va en pesos, sin centavos.'; return; }
     const cuerpo = { tipo: tipo.value, cliente: cliente.value, lugar: lugar.value, fechas: leerFechas(), fecha_emision: fechaEmision.value || null, descuento: desc ?? 0, lamina: lamina.value, condiciones: condiciones.value, servicios };

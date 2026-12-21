@@ -447,3 +447,13 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .dia-fila { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .dia-fila input { flex: 1; }
 .dias-presupuesto + .subir { margin-top: 8px; }
+
+/* Detalle de cada servicio: en el formulario y en el PDF */
+.servicio-fila.detalle { padding-left: 22px; }
+.servicio-fila.detalle input:first-child { font-size: 15px; color: var(--tiza-2); }
+.servicio-fila.detalle { grid-template-columns: minmax(0, 1fr) 64px 40px; }
+.dp-servicio.con-detalle { border-bottom: 0; padding-bottom: 4px; }
+.dp-detalles { list-style: none; margin: 0; padding: 0 0 10px 14px; border-bottom: 1px solid #D9DEE8; }
+.dp-detalle { font-size: 14px; line-height: 1.45; color: #4A5468; }
+.dp-detalle::before { content: '· '; }
+.hoja.compacta .dp-detalle { font-size: 13px; }
