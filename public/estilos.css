@@ -456,4 +456,6 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .dp-detalles { list-style: none; margin: 0; padding: 0 0 10px 14px; border-bottom: 1px solid #D9DEE8; }
 .dp-detalle { font-size: 14px; line-height: 1.45; color: #4A5468; }
 .dp-detalle::before { content: '· '; }
-.hoja.compacta .dp-detalle { font-size: 13px; }
+.hoja.compacta .dp-servicio.con-detalle { padding-bottom: 3px; }
+.hoja.compacta .dp-detalles { padding-bottom: 6px; }
+.hoja.compacta .dp-detalle { font-size: 13px; line-height: 1.3; }

@@ -55,3 +55,12 @@ test('la lámina mira solo los títulos', async () => {
   const p = await leer(await crear([{ descripcion: 'Sonido', monto: 1, detalle: ['Pantalla de monitoreo'] }]));
   assert.equal(p.llevaLamina, false);
 });
+
+test('un cliente viejo que no manda detalle no lo borra', async () => {
+  const { adm, crear, leer } = await preparar();
+  const id = await crear([SERVICIO, { descripcion: 'DJ', monto: 1, detalle: ['Cabina'] }]);
+  await adm('put', `/api/presupuestos/${id}`, { tipo: 'Fiesta', fecha_evento: '2027-02-06', servicios: [{ descripcion: 'Sonido e iluminación', monto: 3000000 }, { descripcion: 'DJ', monto: 2 }] }).expect(204);
+  assert.deepEqual((await leer(id)).servicios.map((s) => s.detalle), [SERVICIO.detalle, ['Cabina']]);
+  await adm('put', `/api/presupuestos/${id}`, { tipo: 'Fiesta', fecha_evento: '2027-02-06', servicios: [{ descripcion: 'Sonido e iluminación', monto: 3000000, detalle: [] }] }).expect(204);
+  assert.deepEqual((await leer(id)).servicios.map((s) => s.detalle), [[]]);
+});

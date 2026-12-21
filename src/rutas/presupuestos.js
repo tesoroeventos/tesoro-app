@@ -111,6 +111,8 @@ function validar(body) {
     const monto = Number(s?.monto);
     if (!descripcion) return { error: 'Cada servicio necesita una descripción' };
     if (!Number.isInteger(monto) || monto < 0) return { error: `El monto de "${descripcion}" no es válido` };
+    // Sin la clave detalle (una pantalla vieja en caché) queda en null: al editar se conserva el detalle guardado.
+    if (s.detalle === undefined) { servicios.push({ descripcion, monto, detalle: null }); continue; }
     const detalle = s.detalle ?? [];
     if (!Array.isArray(detalle) || detalle.some((d) => typeof d !== 'string')) return { error: `El detalle de "${descripcion}" no es válido` };
     servicios.push({ descripcion, monto, detalle: detalle.map((d) => d.trim()).filter(Boolean) });
@@ -124,6 +126,13 @@ function validar(body) {
 }
 
 function guardarServicios(db, id, servicios) {
+  // Lo que vino sin detalle (null) toma el detalle guardado del servicio con la misma descripción.
+  const antes = serviciosDe(db, id);
+  for (const s of servicios) {
+    if (s.detalle != null) continue;
+    const i = antes.findIndex((a) => a.descripcion === s.descripcion);
+    s.detalle = i >= 0 ? antes.splice(i, 1)[0].detalle : [];
+  }
   db.prepare('DELETE FROM presupuesto_servicios WHERE presupuesto_id = ?').run(id);
   const ins = db.prepare('INSERT INTO presupuesto_servicios (presupuesto_id, orden, descripcion, monto, detalle) VALUES (?, ?, ?, ?, ?)');
   servicios.forEach((s, i) => ins.run(id, i, s.descripcion, s.monto, s.detalle?.length ? JSON.stringify(s.detalle) : null));

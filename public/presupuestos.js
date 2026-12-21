@@ -83,7 +83,13 @@ export async function vistaFormularioPresupuesto(id) {
     const desc = el('input', { 'aria-label': 'Servicio', list: 'servicios-sugeridos', value: s.descripcion, placeholder: 'Sonido, Pantalla LED 3x2…', oninput: () => actualizar() });
     const monto = el('input', { 'aria-label': 'Total del servicio', class: 'plata', inputmode: 'numeric', value: s.monto === '' ? '' : String(s.monto), placeholder: '$', oninput: () => actualizar() });
     const fila = el('div', { class: 'servicio-fila' }, desc, monto,
-      el('button', { type: 'button', class: 'quitar', 'aria-label': 'Quitar servicio', onclick: () => { fila.remove(); actualizar(); } }, icono('cruz')));
+      el('button', { type: 'button', class: 'quitar', 'aria-label': 'Quitar servicio', onclick: () => {
+        // Si es un título, se va con su detalle (los renglones sin precio que tiene abajo).
+        if (!fila.classList.contains('detalle')) {
+          while (fila.nextElementSibling?.classList.contains('detalle')) fila.nextElementSibling.remove();
+        }
+        fila.remove(); actualizar();
+      } }, icono('cruz')));
     filas.append(fila);
     return desc;
   }
