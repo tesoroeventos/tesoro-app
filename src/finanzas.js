@@ -14,7 +14,7 @@ const socios = (db) => db.prepare('SELECT id, nombre FROM personas WHERE es_soci
 const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + (f(x) ?? 0), 0);
 
 export function cuentaEvento(db, eventoId) {
-  const e = db.prepare('SELECT id, fecha, tipo, lugar, cliente, estado, monto, origen FROM eventos WHERE id = ?').get(eventoId);
+  const e = db.prepare('SELECT id, fecha, tipo, lugar, cliente, estado, monto, origen, parte_de FROM eventos WHERE id = ?').get(eventoId);
   if (!e) return null;
   const personal = db.prepare(`SELECT p.id personaId, p.nombre, p.es_socio esSocio, a.monto, a.pagado_en pagadoEn
     FROM asignaciones a JOIN personas p ON p.id = a.persona_id WHERE a.evento_id = ? ORDER BY p.nombre COLLATE NOCASE`).all(eventoId)
@@ -27,9 +27,12 @@ export function cuentaEvento(db, eventoId) {
   const aprobados = gastos.filter((g) => g.estado === 'Aprobado');
   const totalGastos = suma(aprobados, (g) => g.monto);
   const cobrado = suma(cobros, (c) => c.monto);
-  const ganancia = e.monto == null ? null : e.monto - totalPersonal - totalGastos;
-  let estadoCobro = 'Falta monto';
-  if (e.monto != null) estadoCobro = cobrado <= 0 ? 'No cobrado' : cobrado < e.monto ? 'Parcial' : 'Cobrado';
+  // Un día de un evento largo no tiene monto (está en el día 1): resta lo que cuesta.
+  const principal = e.parte_de == null ? null : db.prepare('SELECT id, tipo, fecha FROM eventos WHERE id = ?').get(e.parte_de);
+  const parteDe = principal ? { eventoId: principal.id, tipo: principal.tipo, fecha: principal.fecha } : null;
+  const ganancia = parteDe ? -(totalPersonal + totalGastos) : e.monto == null ? null : e.monto - totalPersonal - totalGastos;
+  let estadoCobro = parteDe ? 'Parte de otro' : 'Falta monto';
+  if (!parteDe && e.monto != null) estadoCobro = cobrado <= 0 ? 'No cobrado' : cobrado < e.monto ? 'Parcial' : 'Cobrado';
   const lista = socios(db);
   const porSocio = lista.map((s) => ({
     personaId: s.id, nombre: s.nombre,
@@ -40,6 +43,7 @@ export function cuentaEvento(db, eventoId) {
     cobrado, estadoCobro, cobros, personal, gastos, totalPersonal, totalGastos, ganancia, porSocio,
     faltanMontos: personal.some((p) => !p.esSocio && p.monto == null),
     historia: e.origen === 'finanzas-2026',
+    parteDe,
   };
 }
 
@@ -114,7 +118,7 @@ export function gastosGeneralesMes(db, mes) {
 
 export function resumenMes(db, mes, hoy) {
   const eventos = eventosEnFinanzas(db, mes, hoy);
-  const conMonto = eventos.filter((e) => e.monto != null);
+  const conMonto = eventos.filter((e) => e.monto != null || e.parteDe);
   const lista = socios(db);
   const porSocio = new Map(lista.map((s) => [s.id, { personaId: s.id, nombre: s.nombre, monto: 0 }]));
   for (const e of conMonto) for (const s of e.porSocio) if (porSocio.has(s.personaId)) porSocio.get(s.personaId).monto += s.monto;
