@@ -36,6 +36,9 @@ export function llevaLamina({ lamina, servicios }) {
 
 const serviciosDe = (db, id) => db.prepare('SELECT descripcion, monto FROM presupuesto_servicios WHERE presupuesto_id = ? ORDER BY orden').all(id);
 
+// Fechas del presupuesto, ordenadas. Los presupuestos viejos solo tienen fecha_evento.
+export const fechasDe = (p) => (p.fechas ? JSON.parse(p.fechas) : p.fecha_evento ? [p.fecha_evento] : []);
+
 // Estado que se muestra: Señado y Cobrado salen de los cobros del evento enganchado.
 function estadoMostrado(db, p) {
   if (p.estado !== 'Confirmado' || !p.evento_id) return p.estado;
@@ -54,7 +57,7 @@ export function armarPresupuesto(db, p, { completo = false } = {}) {
   const servicios = serviciosDe(db, p.id);
   const base = {
     id: p.id, numero: p.numero, tipo: p.tipo, cliente: p.cliente, lugar: p.lugar,
-    fechaEvento: p.fecha_evento, fechaEmision: p.fecha_emision, descuento: p.descuento,
+    fechaEvento: p.fecha_evento, fechas: fechasDe(p), fechaEmision: p.fecha_emision, descuento: p.descuento,
     total: totalPresupuesto(servicios, p.descuento), estado: estadoMostrado(db, p), eventoId: p.evento_id,
   };
   if (!completo) return base;
@@ -65,8 +68,16 @@ function validar(body) {
   const tipo = String(body.tipo ?? '').trim();
   if (!tipo) return { error: 'Falta el tipo de evento' };
   const texto = (v) => (v == null ? null : String(v).trim() || null);
-  const fechaEvento = body.fecha_evento || null;
-  if (fechaEvento && !esFechaValida(fechaEvento)) return { error: 'La fecha del evento no es válida' };
+  let fechas;
+  if (Array.isArray(body.fechas)) {
+    const sueltas = body.fechas.filter((f) => f != null && f !== '');
+    if (sueltas.some((f) => !esFechaValida(f))) return { error: 'Hay una fecha que no es válida' };
+    fechas = [...new Set(sueltas)].sort();
+  } else {
+    if (body.fecha_evento && !esFechaValida(body.fecha_evento)) return { error: 'La fecha del evento no es válida' };
+    fechas = body.fecha_evento ? [body.fecha_evento] : [];
+  }
+  const fechaEvento = fechas[0] ?? null;
   const fechaEmision = body.fecha_emision || hoyAR();
   if (!esFechaValida(fechaEmision)) return { error: 'La fecha de emisión no es válida' };
   const descuento = body.descuento == null || body.descuento === '' ? 0 : Number(body.descuento);
@@ -80,7 +91,7 @@ function validar(body) {
     servicios.push({ descripcion, monto });
   }
   const lamina = ['auto', 'si', 'no'].includes(body.lamina) ? body.lamina : 'auto';
-  return { datos: { tipo, cliente: texto(body.cliente), lugar: texto(body.lugar), fecha_evento: fechaEvento, fecha_emision: fechaEmision, descuento, lamina }, servicios };
+  return { datos: { tipo, cliente: texto(body.cliente), lugar: texto(body.lugar), fecha_evento: fechaEvento, fechas: fechas.length ? JSON.stringify(fechas) : null, fecha_emision: fechaEmision, descuento, lamina }, servicios };
 }
 
 function guardarServicios(db, id, servicios) {
@@ -95,8 +106,8 @@ export function crearPresupuesto(db, datos, servicios) {
     const usado = db.prepare('SELECT max(numero) m FROM presupuestos').get().m ?? 0;
     const numero = Math.max(aj.proximoNumero, usado + 1);
     const ahora = new Date().toISOString();
-    const info = db.prepare(`INSERT INTO presupuestos (numero, tipo, cliente, lugar, fecha_evento, fecha_emision, descuento, lamina, creado, actualizado)
-      VALUES (@numero, @tipo, @cliente, @lugar, @fecha_evento, @fecha_emision, @descuento, @lamina, @ahora, @ahora)`).run({ ...datos, numero, ahora });
+    const info = db.prepare(`INSERT INTO presupuestos (numero, tipo, cliente, lugar, fecha_evento, fechas, fecha_emision, descuento, lamina, creado, actualizado)
+      VALUES (@numero, @tipo, @cliente, @lugar, @fecha_evento, @fechas, @fecha_emision, @descuento, @lamina, @ahora, @ahora)`).run({ fechas: null, ...datos, numero, ahora });
     const id = Number(info.lastInsertRowid);
     guardarServicios(db, id, servicios);
     guardarAjustes(db, { ...aj, proximoNumero: numero + 1 });
@@ -158,7 +169,7 @@ export function rutasPresupuestos() {
     const { error, datos, servicios } = validar(req.body ?? {});
     if (error) return res.status(400).json({ error });
     db.transaction(() => {
-      db.prepare(`UPDATE presupuestos SET tipo = @tipo, cliente = @cliente, lugar = @lugar, fecha_evento = @fecha_evento,
+      db.prepare(`UPDATE presupuestos SET tipo = @tipo, cliente = @cliente, lugar = @lugar, fecha_evento = @fecha_evento, fechas = @fechas,
         fecha_emision = @fecha_emision, descuento = @descuento, lamina = @lamina, actualizado = @ahora WHERE id = @id`)
         .run({ ...datos, id: p.id, ahora: new Date().toISOString() });
       guardarServicios(db, p.id, servicios);
@@ -196,6 +207,14 @@ export function rutasPresupuestos() {
         db.prepare("UPDATE eventos SET estado = 'Confirmado', monto = ?, actualizado = ? WHERE id = ?").run(total, ahora, eventoId);
       }
       db.prepare("UPDATE presupuestos SET estado = 'Confirmado', evento_id = ?, actualizado = ? WHERE id = ?").run(eventoId, ahora, p.id);
+      // Los otros días: un evento por fecha, parte del principal (sin monto, para no contar la plata dos veces).
+      const principal = db.prepare('SELECT * FROM eventos WHERE id = ?').get(eventoId);
+      const yaEstan = new Set(db.prepare('SELECT fecha FROM eventos WHERE parte_de = ?').all(eventoId).map((e) => e.fecha));
+      const nuevoDia = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, parte_de, creado, actualizado)
+        VALUES (?, 'Confirmado', ?, ?, ?, ?, ?, ?, ?, ?)`);
+      for (const f of fechasDe(p)) {
+        if (f !== principal.fecha && !yaEstan.has(f)) nuevoDia.run(f, principal.tipo, principal.cliente, principal.lugar, principal.servicio, principal.vehiculo, eventoId, ahora, ahora);
+      }
     })();
     res.json({ eventoId });
   });
@@ -207,7 +226,7 @@ export function rutasPresupuestos() {
     const ahora = new Date().toISOString();
     db.transaction(() => {
       db.prepare("UPDATE presupuestos SET estado = 'Cancelado', actualizado = ? WHERE id = ?").run(ahora, p.id);
-      if (p.evento_id) db.prepare("UPDATE eventos SET estado = 'Cancelado', actualizado = ? WHERE id = ?").run(ahora, p.evento_id);
+      if (p.evento_id) db.prepare("UPDATE eventos SET estado = 'Cancelado', actualizado = ? WHERE id = ? OR parte_de = ?").run(ahora, p.evento_id, p.evento_id);
     })();
     res.json(armarPresupuesto(db, db.prepare('SELECT * FROM presupuestos WHERE id = ?').get(p.id)));
   });
@@ -216,8 +235,8 @@ export function rutasPresupuestos() {
     const db = req.app.locals.db;
     const p = leer(req, res);
     if (!p) return;
-    const { tipo, cliente, lugar, fecha_evento, descuento, lamina } = p;
-    res.status(201).json(crearPresupuesto(db, { tipo, cliente, lugar, fecha_evento, fecha_emision: hoyAR(), descuento, lamina }, serviciosDe(db, p.id)));
+    const { tipo, cliente, lugar, fecha_evento, fechas, descuento, lamina } = p;
+    res.status(201).json(crearPresupuesto(db, { tipo, cliente, lugar, fecha_evento, fechas, fecha_emision: hoyAR(), descuento, lamina }, serviciosDe(db, p.id)));
   });
 
   r.delete('/presupuestos/:id', requiereAdmin, (req, res) => {

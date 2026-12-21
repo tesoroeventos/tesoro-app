@@ -44,6 +44,14 @@ const MIGRACIONES = [
     const columnas = db.prepare('PRAGMA table_info(eventos)').all().map((c) => c.name);
     if (!columnas.includes('origen')) db.exec('ALTER TABLE eventos ADD COLUMN origen TEXT');
   },
+  // 4: presupuestos de varios días (cada día es un evento, parte del primero) y condiciones para la municipalidad.
+  (db) => {
+    const ev = db.prepare('PRAGMA table_info(eventos)').all().map((c) => c.name);
+    if (!ev.includes('parte_de')) db.exec('ALTER TABLE eventos ADD COLUMN parte_de INTEGER REFERENCES eventos(id) ON DELETE SET NULL');
+    const pr = db.prepare('PRAGMA table_info(presupuestos)').all().map((c) => c.name);
+    if (!pr.includes('fechas')) db.exec('ALTER TABLE presupuestos ADD COLUMN fechas TEXT');
+    if (!pr.includes('condiciones')) db.exec("ALTER TABLE presupuestos ADD COLUMN condiciones TEXT NOT NULL DEFAULT 'generales'");
+  },
 ];
 
 function migrar(db) {

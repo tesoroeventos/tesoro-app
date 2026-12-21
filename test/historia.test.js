@@ -21,7 +21,7 @@ async function preparar() {
       { fecha: '2026-06-02', estado: 'Confirmado', tipo: 'Madison', monto: 300000, personal: [], cobros: [{ fecha: '2026-06-02', monto: 100000 }], gastos: [{ concepto: 'Comida', monto: 5000 }] },
       { fecha: '2026-08-15', estado: 'Confirmado', tipo: 'Cobrado entero', monto: 200000, personal: [], cobros: [{ fecha: '2026-08-15', monto: 200000 }], gastos: [] },
       // De la semana del resumen, para ver que no sale en el WhatsApp
-      { fecha: '2026-12-16', estado: 'Confirmado', tipo: 'Historia de esta semana', monto: 100, personal: [{ nombre: 'Nico', monto: 10 }], cobros: [], gastos: [] },
+      { fecha: '2026-12-16', estado: 'Confirmado', tipo: 'Historia de esta semana', monto: 100, personal: [{ nombre: 'Nico', monto: 10 }], cobros: [{ fecha: '2026-12-16', monto: 100 }], gastos: [] },
     ],
   } }).expect(200);
   const id = (tipo) => ctx.db.prepare('SELECT id FROM eventos WHERE tipo = ?').get(tipo).id;

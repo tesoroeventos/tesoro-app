@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS eventos (
   monto INTEGER,
   rider_archivo TEXT,
   rider_nombre TEXT,
+  parte_de INTEGER REFERENCES eventos(id) ON DELETE SET NULL,
   creado TEXT NOT NULL,
   actualizado TEXT NOT NULL
 );
@@ -74,10 +75,12 @@ CREATE TABLE IF NOT EXISTS presupuestos (
   cliente TEXT,
   lugar TEXT,
   fecha_evento TEXT,
+  fechas TEXT,
   fecha_emision TEXT NOT NULL,
   descuento INTEGER NOT NULL DEFAULT 0,
   estado TEXT NOT NULL DEFAULT 'Presupuestado' CHECK (estado IN ('Presupuestado', 'Confirmado', 'Cancelado')),
   lamina TEXT NOT NULL DEFAULT 'auto' CHECK (lamina IN ('auto', 'si', 'no')),
+  condiciones TEXT NOT NULL DEFAULT 'generales',
   evento_id INTEGER UNIQUE REFERENCES eventos(id) ON DELETE SET NULL,
   creado TEXT NOT NULL,
   actualizado TEXT NOT NULL

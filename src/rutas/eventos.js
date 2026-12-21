@@ -21,6 +21,14 @@ function estadoHoja(db, eventoId) {
   return f ? (f.pub ? 'publicada' : 'borrador') : null;
 }
 
+// Día N de M para los eventos de varios días (el principal y los que son parte de él).
+function diasDe(db, fila) {
+  const principalId = fila.parte_de ?? fila.id;
+  const grupo = db.prepare('SELECT id FROM eventos WHERE id = ? OR parte_de = ? ORDER BY fecha, id').all(principalId, principalId);
+  if (grupo.length < 2) return null;
+  return { numero: grupo.findIndex((e) => e.id === fila.id) + 1, total: grupo.length, principalId };
+}
+
 export function armarEvento(db, fila, admin) {
   const hoja = estadoHoja(db, fila.id);
   const ev = {
@@ -29,6 +37,7 @@ export function armarEvento(db, fila, admin) {
     observaciones: fila.observaciones, tieneRider: !!fila.rider_archivo,
     personal: personalDe(db, fila.id, admin),
     tieneHoja: hoja === 'publicada',
+    dias: diasDe(db, fila),
   };
   if (admin) {
     ev.hoja = hoja;
