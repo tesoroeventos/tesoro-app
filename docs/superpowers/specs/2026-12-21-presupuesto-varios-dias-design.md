@@ -40,3 +40,11 @@ No entra en esta etapa:
 - El formato exacto de la cinta.
 - Dónde se muestra "Día N de M" en la tarjeta.
 - Cómo se ve un día que es "parte de" en la cuenta del evento de Finanzas.
+
+## Condiciones para la municipalidad (sumado el 21/12)
+Para los presupuestos de la municipalidad las condiciones cambian. Hoy Matias escribe las condiciones globales y después las borra, y eso también cambia los presupuestos viejos, porque el PDF lee las condiciones al abrirse.
+
+- En Ajustes de presupuestos se suma un segundo juego, "Condiciones para la municipalidad", con los mismos cuatro campos: Vigencia, Reserva, Cancelación y Formas de pago. El campo que queda vacío no sale en el PDF.
+- Cada presupuesto guarda cuál usa: `generales` o `municipalidad`. Si el formulario no lo manda, se elige `municipalidad` cuando el cliente contiene "municipalidad" (sin importar tildes ni mayúsculas) y `generales` en los demás casos. El usuario lo puede cambiar.
+- Solo cambia el texto de las condiciones. No hay otros campos para la municipalidad (Matias lo confirmó: "es presupuesto, así que eso alcanza").
+- Al duplicar un presupuesto se copia la elección.

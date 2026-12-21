@@ -111,7 +111,34 @@
 - [ ] **Step 4: Run** el walkthrough nuevo, `finanzas.py`, `presupuestos.py` y `npm test`. Expected: todo OK.
 - [ ] **Step 5: Commit** `presupuestos: pantallas para varios días`.
 
-### Task 4: Revisión final y publicación
+### Task 4: Condiciones para la municipalidad
+
+**Files:**
+- Modify: `src/db.js` (migración 4 suma `presupuestos.condiciones TEXT NOT NULL DEFAULT 'generales'`), `src/schema.sql`, `src/rutas/presupuestos.js`, `public/presupuestos.js`, `public/documento-presupuesto.js`
+- Test: `test/presupuesto-condiciones.test.js`, más un paso en `scripts/verificacion/presupuesto_dias.py`
+
+**Interfaces:**
+- Produces:
+  - Los ajustes traen `condicionesMuni: { vigencia, reserva, cancelacion, formasPago }` (strings, vacíos por defecto).
+  - El presupuesto trae `condiciones: 'generales' | 'municipalidad'`.
+  - Body: `condiciones` opcional. Cualquier otro valor da 400 con el error `'Las condiciones no son válidas'`.
+
+- [ ] **Step 1: Tests.**
+  - `'cliente municipalidad elige las de la muni'`: crear con cliente `'Municipalidad de Zárate'`. Resultado: `condiciones` es `'municipalidad'`.
+  - `'se puede elegir a mano'`: crear con cliente `'Municipalidad'` y `condiciones: 'generales'`. Resultado: `'generales'`.
+  - `'ajustes guardan las de la muni sin tocar las generales'`: `PUT /ajustes/presupuestos` con `condicionesMuni.formasPago` igual a `'Pago a 30 días'`. Las generales quedan iguales y el GET devuelve las dos.
+  - `'duplicar copia la elección'`.
+  - `'valor raro da 400'`.
+- [ ] **Step 2: Run** `node --test test/presupuesto-condiciones.test.js`. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+  - **Ajustes:** `condicionesMuni` se guarda en los ajustes, con el mismo `limpio`.
+  - **Formulario del presupuesto:** un select "Condiciones" (Generales / Municipalidad). Al escribir el cliente, si contiene "municipalidad" y el usuario no tocó el select, se pasa a Municipalidad.
+  - **Ajustes en pantalla:** subtítulo "Condiciones para la municipalidad", con los cuatro campos.
+  - **PDF:** usa `ajustes.condicionesMuni` cuando `p.condiciones === 'municipalidad'`.
+- [ ] **Step 4: Run** `npm test` y la recorrida. Expected: verde.
+- [ ] **Step 5: Commit** `presupuestos: condiciones para la municipalidad`.
+
+### Task 5: Revisión final y publicación
 
 - [ ] Revisión de toda la rama con un revisor nuevo, y arreglos según el skill.
 - [ ] Preguntar a Matias antes de juntar con `etapa-1-agenda` y subir.
