@@ -131,14 +131,15 @@ const esOtroDia = (ev) => !!ev.dias && ev.dias.principalId !== ev.id;
 const esMio = (ev) => sesion.personaId != null && ev.personal.some((p) => p.id === sesion.personaId);
 
 function filaEvento(ev, mio, actual) {
-  return el('a', { class: `evento${ev.estado === 'Cancelado' ? ' cancelado' : ''}`, href: `#/evento/${ev.id}`, 'aria-current': actual ? 'page' : null },
+  return el('a', { class: `evento${ev.estado === 'Cancelado' ? ' cancelado' : ''}${ev.edelweiss ? ' edelweiss' : ''}`, href: `#/evento/${ev.id}`, 'aria-current': actual ? 'page' : null },
     el('div', { class: 'cuerpo' },
       el('div', { class: 'arriba' }, el('span', { class: 'tipo' }, ev.tipo), el('span', { class: `estado ${ev.estado}` }, ev.estado)),
       ev.dias ? el('span', { class: 'marca-dia' }, `Día ${ev.dias.numero} de ${ev.dias.total}`) : null,
+      ev.edelweiss ? el('span', { class: 'marca-edel' }, 'Edelweiss') : null,
       ev.lugar ? el('span', { class: 'lugar' }, ev.lugar) : null,
       ev.tieneHoja ? el('span', { class: 'marca-hoja' }, icono('lista'), 'Tiene hoja de ruta') : null,
       ev.servicio ? el('span', { class: 'servicio' }, ev.servicio) : null,
-      esSocio() ? el('span', { class: 'monto' }, ev.monto != null ? pesos(ev.monto) : esOtroDia(ev) ? 'El monto está en el día 1' : 'Falta monto') : null,
+      esSocio() && !ev.edelweiss ? el('span', { class: 'monto' }, ev.monto != null ? pesos(ev.monto) : esOtroDia(ev) ? 'El monto está en el día 1' : 'Falta monto') : null,
       ev.personal.length ? el('div', { class: 'chips' }, ev.personal.map((p) => el('span', { class: `chip${p.id === sesion.personaId ? ' yo' : ''}` }, p.nombre))) : null),
   );
 }
@@ -214,8 +215,9 @@ async function vistaDetalle(id) {
   const ev = await api(`/eventos/${id}`);
   const mio = esMio(ev);
   const datos = [['Cliente', ev.cliente], ['Lugar', ev.lugar], ['Servicio', ev.servicio], ['Vehículo', ev.vehiculo], ['Notas', ev.observaciones]];
-  if (esSocio()) datos.push(['Monto', ev.monto != null ? pesos(ev.monto) : esOtroDia(ev) ? 'Está en el día 1' : 'Falta cargar']);
-  const gastos = mio && !esSocio() ? await seccionMisGastos(ev, () => ir(location.hash)) : null;
+  if (esSocio() && ev.edelweiss) datos.push(['Monto', 'Salón Edelweiss, no es de Tesoro']);
+  else if (esSocio()) datos.push(['Monto', ev.monto != null ? pesos(ev.monto) : esOtroDia(ev) ? 'Está en el día 1' : 'Falta cargar']);
+  const gastos = mio && !esSocio() && !ev.edelweiss ? await seccionMisGastos(ev, () => ir(location.hash)) : null;
   const botonRider = ev.tieneRider ? el('button', { class: 'boton primario ancho', onclick: (e) => bajarRider(ev.id, e.currentTarget) }, icono('bajar'), 'Bajar rider') : null;
   return el('section', { class: 'detalle' },
     el('a', { class: 'volver', href: '#/' }, icono('atras'), 'Agenda'),
@@ -294,6 +296,14 @@ async function vistaFormulario(id) {
   pintarRider();
 
   const form = el('form', { class: 'formulario' });
+  // Salón Edelweiss (de Matias, no de Tesoro): se tilda solo si el lugar lo dice y nadie tocó la casilla.
+  let edelTocada = !!ev;
+  const casillaEdel = el('input', { type: 'checkbox', name: 'edelweiss', checked: !!ev?.edelweiss, onchange: () => { edelTocada = true; pintarEdel(); } });
+  const zonaMonto = el('div');
+  const pintarEdel = () => { zonaMonto.hidden = casillaEdel.checked; };
+  form.addEventListener('input', (e) => {
+    if (e.target.name === 'lugar' && !edelTocada) { casillaEdel.checked = e.target.value.toLowerCase().includes('edelweiss'); pintarEdel(); }
+  });
   const guardar = async (e) => {
     e.preventDefault();
     error.textContent = '';
@@ -301,7 +311,8 @@ async function vistaFormulario(id) {
     const cuerpo = {
       fecha: f.get('fecha'), estado: f.get('estado'), tipo: f.get('tipo'), cliente: f.get('cliente'), lugar: f.get('lugar'),
       servicio: f.get('servicio'), vehiculo: f.get('vehiculo'), observaciones: f.get('observaciones'),
-      monto: ev?.presupuesto ? null : leerMonto(f.get('monto')),
+      monto: ev?.presupuesto || casillaEdel.checked ? null : leerMonto(f.get('monto')),
+      edelweiss: casillaEdel.checked,
       personal: personal.map((x) => ({ persona_id: x.id })),
     };
     if (Number.isNaN(cuerpo.monto)) { error.textContent = 'El monto del evento va sin centavos, por ejemplo 900.000.'; return; }
@@ -343,7 +354,11 @@ async function vistaFormulario(id) {
     campo('Tipo de evento', 'tipo', ev?.tipo, { required: true, placeholder: 'Casamiento, cumpleaños de 15, empresa…' }),
     el('div', { class: 'fila-campos' }, campo('Cliente', 'cliente', ev?.cliente), campo('Lugar', 'lugar', ev?.lugar)),
     el('div', { class: 'fila-campos' }, campo('Servicio', 'servicio', ev?.servicio), campo('Vehículo', 'vehiculo', ev?.vehiculo)),
+    el('label', { class: 'casilla casilla-edel' }, casillaEdel, 'Salón Edelweiss (no es de Tesoro)'),
     el('label', { class: 'campo' }, 'Notas para el equipo', observaciones),
+    zonaMonto,
+  ]);
+  zonaMonto.append(...[
     ev && esOtroDia(ev)
       ? el('div', { class: 'linea-plata' }, el('span', {}, 'Monto del evento', el('small', {}, 'Está en el ', el('a', { href: `#/evento/${ev.dias.principalId}` }, 'día principal'))), el('strong', {}, 'Otro día'))
       : ev?.presupuesto
@@ -352,6 +367,9 @@ async function vistaFormulario(id) {
       : campo('Monto del evento', 'monto', ev?.monto == null ? '' : pesos(ev.monto), { inputmode: 'numeric', placeholder: 'Si no tiene presupuesto, cargalo a mano',
         onblur: (e) => { const m = leerMonto(e.target.value); if (!Number.isNaN(m)) e.target.value = m == null ? '' : pesos(m); } }),
     el('p', { class: 'nota' }, icono('candado'), 'El monto solo lo ven ustedes dos. Lo que cobra cada uno se carga en Finanzas después del evento.'),
+  ].filter(Boolean));
+  pintarEdel();
+  form.append(...[
     el('h2', { class: 'seccion', style: 'font-size: 20px; margin: 8px 0 0' }, 'Personal'),
     listaPersonal,
     el('label', { class: 'campo' }, selector),

@@ -58,6 +58,12 @@ const MIGRACIONES = [
     const cols = db.prepare('PRAGMA table_info(presupuesto_servicios)').all().map((c) => c.name);
     if (!cols.includes('detalle')) db.exec('ALTER TABLE presupuesto_servicios ADD COLUMN detalle TEXT');
   },
+  // 6: eventos del salón Edelweiss (de Matias, no de Tesoro): van en la agenda y no tocan finanzas.
+  (db) => {
+    const cols = db.prepare('PRAGMA table_info(eventos)').all().map((c) => c.name);
+    if (!cols.includes('edelweiss')) db.exec('ALTER TABLE eventos ADD COLUMN edelweiss INTEGER NOT NULL DEFAULT 0');
+    db.exec("UPDATE eventos SET edelweiss = 1 WHERE lower(coalesce(lugar, '')) LIKE '%edelweiss%'");
+  },
 ];
 
 function migrar(db) {

@@ -11,7 +11,7 @@ async function preparar() {
   ctx.tAd = await tokenAdmin(ctx.app);
   ctx.tEq = await tokenEquipo(ctx.app);
   ctx.crear = (extra = {}) => request(ctx.app).post('/api/presupuestos').set(auth(ctx.tAd)).send({
-    tipo: 'Casamiento', cliente: 'Lucía y Martín', lugar: 'Salón Edelweiss', fecha_evento: '2027-03-20', fecha_emision: '2026-12-14',
+    tipo: 'Casamiento', cliente: 'Lucía y Martín', lugar: 'Salón Los Pinos', fecha_evento: '2027-03-20', fecha_emision: '2026-12-14',
     servicios: [{ descripcion: 'Sonido y DJ', monto: 600000 }, { descripcion: 'Iluminación', monto: 300000 }], descuento: 50000, ...extra,
   });
   return ctx;

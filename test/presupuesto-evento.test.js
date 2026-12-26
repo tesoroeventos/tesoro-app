@@ -9,7 +9,7 @@ async function preparar() {
   ctx.auth = { Authorization: `Bearer ${t}` };
   ctx.req = (m, url, body) => request(ctx.app)[m](url).set(ctx.auth).send(body);
   ctx.crear = async (extra = {}) => (await ctx.req('post', '/api/presupuestos', {
-    tipo: 'Casamiento', cliente: 'Lucía', lugar: 'Salón Edelweiss', fecha_evento: '2027-03-20',
+    tipo: 'Casamiento', cliente: 'Lucía', lugar: 'Salón Los Pinos', fecha_evento: '2027-03-20',
     servicios: [{ descripcion: 'Sonido', monto: 600000 }, { descripcion: 'Pantalla LED', monto: 300000 }], descuento: 50000, ...extra,
   }).expect(201)).body;
   ctx.evento = (body = {}) => ctx.req('post', '/api/eventos', { fecha: '2027-03-20', estado: 'Pendiente', tipo: 'Casamiento', personal: [], ...body });
@@ -21,7 +21,7 @@ test('confirmar sin evento crea uno con los datos y el monto', async () => {
   const p = await crear();
   const { eventoId } = (await req('post', `/api/presupuestos/${p.id}/confirmar`, {}).expect(200)).body;
   const ev = (await req('get', `/api/eventos/${eventoId}`).expect(200)).body;
-  assert.deepEqual([ev.fecha, ev.estado, ev.tipo, ev.cliente, ev.lugar, ev.servicio, ev.monto], ['2027-03-20', 'Confirmado', 'Casamiento', 'Lucía', 'Salón Edelweiss', 'Sonido, Pantalla LED', 850000]);
+  assert.deepEqual([ev.fecha, ev.estado, ev.tipo, ev.cliente, ev.lugar, ev.servicio, ev.monto], ['2027-03-20', 'Confirmado', 'Casamiento', 'Lucía', 'Salón Los Pinos', 'Sonido, Pantalla LED', 850000]);
   assert.deepEqual(ev.presupuesto, { id: p.id, numero: p.numero });
   const pr = (await req('get', `/api/presupuestos/${p.id}`)).body;
   assert.equal(pr.estado, 'Confirmado');

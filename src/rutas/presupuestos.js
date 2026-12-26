@@ -231,8 +231,9 @@ export function rutasPresupuestos() {
     const ahora = new Date().toISOString();
     let eventoId = req.body?.evento_id == null || req.body.evento_id === '' ? null : Number(req.body.evento_id);
     if (eventoId != null) {
-      const destino = db.prepare('SELECT parte_de FROM eventos WHERE id = ?').get(eventoId);
+      const destino = db.prepare('SELECT parte_de, edelweiss FROM eventos WHERE id = ?').get(eventoId);
       if (!destino) return res.status(404).json({ error: 'No existe ese evento' });
+      if (destino.edelweiss) return res.status(409).json({ error: 'Ese evento es del salón Edelweiss, no de Tesoro' });
       if (destino.parte_de != null) return res.status(409).json({ error: 'Ese evento es un día de otro evento: elegí el día principal o creá uno nuevo' });
       const otro = db.prepare('SELECT numero FROM presupuestos WHERE evento_id = ? AND id != ?').get(eventoId, p.id);
       if (otro) return res.status(409).json({ error: `Ese evento ya tiene el presupuesto ${String(otro.numero).padStart(5, '0')}` });

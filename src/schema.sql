@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS eventos (
   rider_archivo TEXT,
   rider_nombre TEXT,
   parte_de INTEGER REFERENCES eventos(id) ON DELETE SET NULL,
+  edelweiss INTEGER NOT NULL DEFAULT 0,
   creado TEXT NOT NULL,
   actualizado TEXT NOT NULL
 );

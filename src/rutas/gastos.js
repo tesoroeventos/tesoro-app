@@ -19,7 +19,13 @@ export function rutasGastos() {
   const r = Router();
   // La historia de 2026 no se toca: ni gastos nuevos ni cambios a los cargados.
 
-  r.post('/eventos/:id/gastos', requiereEquipo, frenarHistoria, (req, res) => {
+  r.post('/eventos/:id/gastos', requiereEquipo, frenarHistoria, (req, res, next) => {
+    // Edelweiss es el salón de Matias: sus gastos no van a la caja de Tesoro.
+    if (req.app.locals.db.prepare('SELECT edelweiss FROM eventos WHERE id = ?').get(Number(req.params.id))?.edelweiss) {
+      return res.status(409).json({ error: 'Edelweiss no es de Tesoro: los gastos de ese salón no van acá' });
+    }
+    next();
+  }, (req, res) => {
     const db = req.app.locals.db;
     const ev = db.prepare('SELECT id, estado FROM eventos WHERE id = ?').get(Number(req.params.id));
     if (!ev) return res.status(404).json({ error: 'No existe ese evento' });

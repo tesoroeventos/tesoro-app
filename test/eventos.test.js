@@ -16,7 +16,7 @@ async function preparar() {
   return ctx;
 }
 
-const base = (extra = {}) => ({ fecha: '2027-01-15', estado: 'Confirmado', tipo: 'Casamiento', lugar: 'Salón Edelweiss', monto: 900000, ...extra });
+const base = (extra = {}) => ({ fecha: '2027-01-15', estado: 'Confirmado', tipo: 'Casamiento', lugar: 'Salón Los Pinos', monto: 900000, ...extra });
 
 test('equipo ve eventos desde hoy, con personal, sin montos', async () => {
   const { app, tAd, tEq, idNico } = await preparar();

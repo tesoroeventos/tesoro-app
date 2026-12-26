@@ -157,8 +157,8 @@ export function cargar(db, p, { borrarSueltos = false, archivosDir = null } = {}
     const personas = personasPorNombre(db);
     const creadas = [];
     const dup = duplicadosDeAgenda(db, p);
-    const insEvento = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, observaciones, monto, origen, creado, actualizado)
-      VALUES (@fecha, @estado, @tipo, @cliente, @lugar, @servicio, @vehiculo, @observaciones, @monto, @origen, @creado, @creado)`);
+    const insEvento = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, observaciones, monto, origen, edelweiss, creado, actualizado)
+      VALUES (@fecha, @estado, @tipo, @cliente, @lugar, @servicio, @vehiculo, @observaciones, @monto, @origen, @edelweiss, @creado, @creado)`);
     const insPersona = db.prepare('INSERT INTO personas (nombre, activo) VALUES (?, 0)');
     const insAsig = db.prepare('INSERT INTO asignaciones (evento_id, persona_id, monto, pagado_en) VALUES (?, ?, ?, ?)');
     const leerAsig = db.prepare('SELECT monto, pagado_en FROM asignaciones WHERE evento_id = ? AND persona_id = ?');
@@ -183,6 +183,7 @@ export function cargar(db, p, { borrarSueltos = false, archivosDir = null } = {}
       const id = Number(insEvento.run({
         fecha: e.fecha, estado: e.estado, tipo: e.tipo.trim(), cliente: e.cliente ?? null, lugar: e.lugar ?? null, servicio: e.servicio ?? null,
         vehiculo: e.vehiculo ?? null, observaciones: obs || null, monto: e.monto ?? null, origen: p.origen, creado: ahora,
+        edelweiss: normalizar(e.lugar).includes('edelweiss') ? 1 : 0,
       }).lastInsertRowid);
       for (const [per, gOriginal] of gente) {
         const pagoApp = mantener.get(`${claveEvento(e.fecha, e.tipo)}|${normalizar(gOriginal.nombre)}`);

@@ -38,6 +38,7 @@ export function armarEvento(db, fila, admin) {
     personal: personalDe(db, fila.id, admin),
     tieneHoja: hoja === 'publicada',
     dias: diasDe(db, fila),
+    edelweiss: !!fila.edelweiss,
   };
   if (admin) {
     ev.hoja = hoja;
@@ -62,6 +63,9 @@ function validar(db, body, idEvento) {
   }
   const datos = { fecha, estado: body.estado, tipo, monto };
   for (const c of TEXTOS) datos[c] = body[c] == null ? null : String(body[c]).trim() || null;
+  // Salón Edelweiss: si no viene la casilla, sale del lugar. Esos eventos no llevan monto.
+  datos.edelweiss = (typeof body.edelweiss === 'boolean' ? body.edelweiss : (datos.lugar ?? '').toLowerCase().includes('edelweiss')) ? 1 : 0;
+  if (datos.edelweiss) datos.monto = null;
 
   const yaAsignados = new Set(idEvento
     ? db.prepare('SELECT persona_id FROM asignaciones WHERE evento_id = ?').all(idEvento).map((r) => r.persona_id)
@@ -149,8 +153,8 @@ export function rutasEventos() {
     if (error) return res.status(400).json({ error });
     const ahora = new Date().toISOString();
     const id = db.transaction(() => {
-      const info = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, observaciones, monto, creado, actualizado)
-        VALUES (@fecha, @estado, @tipo, @cliente, @lugar, @servicio, @vehiculo, @observaciones, @monto, @ahora, @ahora)`).run({ ...datos, ahora });
+      const info = db.prepare(`INSERT INTO eventos (fecha, estado, tipo, cliente, lugar, servicio, vehiculo, observaciones, monto, edelweiss, creado, actualizado)
+        VALUES (@fecha, @estado, @tipo, @cliente, @lugar, @servicio, @vehiculo, @observaciones, @monto, @edelweiss, @ahora, @ahora)`).run({ ...datos, ahora });
       const nuevo = Number(info.lastInsertRowid);
       guardarPersonal(db, nuevo, personal);
       return nuevo;
@@ -171,6 +175,7 @@ export function rutasEventos() {
     const fila = db.prepare('SELECT parte_de FROM eventos WHERE id = ?').get(id);
     if (fila.parte_de != null && datos.monto != null) return res.status(400).json({ error: 'El monto de un evento de varios días va en el día principal' });
     const pr = presupuestoDeEvento(db, id);
+    if (pr && datos.edelweiss) return res.status(409).json({ error: 'Este evento tiene un presupuesto de Tesoro: no puede ser de Edelweiss' });
     if (pr) datos.monto = pr.total; // el monto lo pone el presupuesto
     db.transaction(() => {
       // Si se cancela uno se cancela el otro; si el evento vuelve, el presupuesto vuelve a Confirmado.
@@ -181,7 +186,7 @@ export function rutasEventos() {
       // Cancelar el día principal cancela los otros días del evento.
       if (datos.estado === 'Cancelado') db.prepare("UPDATE eventos SET estado = 'Cancelado', actualizado = ? WHERE parte_de = ?").run(new Date().toISOString(), id);
       db.prepare(`UPDATE eventos SET fecha = @fecha, estado = @estado, tipo = @tipo, cliente = @cliente, lugar = @lugar,
-        servicio = @servicio, vehiculo = @vehiculo, observaciones = @observaciones, monto = @monto, actualizado = @ahora
+        servicio = @servicio, vehiculo = @vehiculo, observaciones = @observaciones, monto = @monto, edelweiss = @edelweiss, actualizado = @ahora
         WHERE id = @id`).run({ ...datos, id, ahora: new Date().toISOString() });
       guardarPersonal(db, id, personal);
     })();

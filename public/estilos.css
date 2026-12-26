@@ -464,3 +464,9 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .botones-servicio .subir[hidden] { display: none; }
 .botones-servicio:has(.subir[hidden]) { grid-template-columns: 1fr; }
 .servicio-fila.solo-detalle { grid-template-columns: minmax(0, 1fr) 40px; }
+
+/* Salón Edelweiss: de Matias, no de Tesoro. Otro color para no confundir las fechas. */
+.evento.edelweiss { border-left: 4px solid #B794F4; padding-left: 10px; }
+.marca-edel { align-self: flex-start; font-size: 13px; font-weight: 600; color: #D6BCFA; background: rgba(183, 148, 244, 0.16); border-radius: 999px; padding: 1px 9px; }
+.casilla-edel { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 16px; }
+.casilla-edel input { width: 22px; height: 22px; }

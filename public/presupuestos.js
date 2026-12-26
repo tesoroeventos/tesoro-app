@@ -293,7 +293,7 @@ function verHojas(doc) {
 async function dialogoConfirmar(p) {
   const eventos = await api('/eventos');
   // Un día que es parte de otro evento no se puede enganchar: el monto va en el día principal.
-  const libres = eventos.filter((e) => !e.presupuesto && e.estado !== 'Cancelado' && (!e.dias || e.dias.principalId === e.id));
+  const libres = eventos.filter((e) => !e.presupuesto && !e.edelweiss && e.estado !== 'Cancelado' && (!e.dias || e.dias.principalId === e.id));
   const nombre = 'evento-destino';
   const opcion = (valor, titulo, detalle, marcado, deshabilitado) => el('label', { class: 'opcion-evento', style: deshabilitado ? 'opacity: .5' : null },
     el('input', { type: 'radio', name: nombre, value: valor, checked: marcado, disabled: deshabilitado }),

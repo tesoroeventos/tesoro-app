@@ -14,7 +14,7 @@ def api(ruta, cuerpo=None, token=None, metodo=None):
     with urllib.request.urlopen(req) as r: return json.loads(r.read() or 'null')
 TA = api('/ingreso/admin', {'usuario': 'matias', 'clave': 'clave-matias'})['token']
 personas = {p['nombre']: p['id'] for p in api('/personas', token=TA)}
-EV = api('/eventos', {'fecha': '2026-12-12', 'estado': 'Confirmado', 'tipo': 'Casamiento Pérez', 'lugar': 'Salón Edelweiss', 'monto': 1000000,
+EV = api('/eventos', {'fecha': '2026-12-12', 'estado': 'Confirmado', 'tipo': 'Casamiento Pérez', 'lugar': 'Salón Los Pinos', 'monto': 1000000,
     'personal': [{'persona_id': personas[n]} for n in ('Nico', 'Lean', 'Matias', 'Lucas')]}, token=TA)['id']
 
 def entrar_socio(b):

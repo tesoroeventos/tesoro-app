@@ -3,7 +3,8 @@
 // Desde Ajustes se elige desde qué fecha cuenta (para no mezclar lo que se llevó en planillas).
 export const CATEGORIAS_GENERALES = ['Impuestos', 'Seguros', 'Cochera', 'Equipamiento', 'Mantenimiento', 'Vehículos', 'Otros'];
 
-const EN_FINANZAS = "e.estado = 'Confirmado' AND e.fecha <= @hoy AND e.fecha >= @desde";
+// Los eventos del salón Edelweiss son de Matias, no de Tesoro: no entran en ninguna cuenta.
+const EN_FINANZAS = "e.estado = 'Confirmado' AND e.fecha <= @hoy AND e.fecha >= @desde AND e.edelweiss = 0";
 
 export function leerFinanzasDesde(db) {
   return db.prepare("SELECT valor FROM ajustes WHERE clave = 'finanzas_desde'").get()?.valor ?? null;

@@ -23,7 +23,7 @@ test('resumen del lunes: eventos de hoy al domingo, sin cancelados, uno por pers
   const nico = persona('Nico', '5491100000001');
   const lean = persona('Lean', '5491100000002');
   evento('2027-01-10', 'Domingo pasado', 'Confirmado', [nico]);
-  evento('2027-01-11', 'Casamiento', 'Confirmado', [nico], { lugar: 'Salón Edelweiss', servicio: 'Sonido', vehiculo: 'Trafic' });
+  evento('2027-01-11', 'Casamiento', 'Confirmado', [nico], { lugar: 'Salón Los Pinos', servicio: 'Sonido', vehiculo: 'Trafic' });
   evento('2027-01-16', 'Cumpleaños de 15', 'Pendiente', [nico, lean]);
   evento('2027-01-18', 'Semana siguiente', 'Confirmado', [nico]);
   evento('2027-01-13', 'Bautismo', 'Cancelado', [lean]);
@@ -38,7 +38,7 @@ test('resumen del lunes: eventos de hoy al domingo, sin cancelados, uno por pers
     '',
     '📅 *Lunes 11/01*',
     '🎤 Casamiento',
-    '📍 Salón Edelweiss',
+    '📍 Salón Los Pinos',
     '🔧 Sonido',
     '🚐 Trafic',
     '─────────',
