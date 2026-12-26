@@ -62,7 +62,12 @@ const MIGRACIONES = [
   (db) => {
     const cols = db.prepare('PRAGMA table_info(eventos)').all().map((c) => c.name);
     if (!cols.includes('edelweiss')) db.exec('ALTER TABLE eventos ADD COLUMN edelweiss INTEGER NOT NULL DEFAULT 0');
-    db.exec("UPDATE eventos SET edelweiss = 1 WHERE lower(coalesce(lugar, '')) LIKE '%edelweiss%'");
+    // Se marcan por el lugar, salvo los que tienen plata o vínculos de Tesoro (presupuesto, historia, varios días).
+    db.exec(`UPDATE eventos SET edelweiss = 1, monto = NULL WHERE lower(coalesce(lugar, '')) LIKE '%edelweiss%'
+      AND coalesce(origen, '') != 'finanzas-2026' AND parte_de IS NULL
+      AND NOT EXISTS (SELECT 1 FROM presupuestos p WHERE p.evento_id = eventos.id)
+      AND NOT EXISTS (SELECT 1 FROM eventos h WHERE h.parte_de = eventos.id)
+      AND NOT EXISTS (SELECT 1 FROM cobros c WHERE c.evento_id = eventos.id)`);
   },
 ];
 

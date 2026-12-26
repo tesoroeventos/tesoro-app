@@ -243,7 +243,7 @@ async function vistaDetalle(id) {
           e.currentTarget.disabled = true;
           try { await api(`/eventos/${ev.id}/hoja`, { metodo: 'POST' }); ir(`#/evento/${ev.id}/hoja/editar`); } catch (err) { aviso(err.message); }
         } }, icono('lista'), 'Armar hoja de ruta')) : null,
-      esSocio() && ev.estado !== 'Cancelado' ? el('a', { class: 'boton suave ancho', href: `#/finanzas/evento/${ev.id}` }, icono('plata'), 'Finanzas del evento') : null,
+      esSocio() && ev.estado !== 'Cancelado' && !ev.edelweiss ? el('a', { class: 'boton suave ancho', href: `#/finanzas/evento/${ev.id}` }, icono('plata'), 'Finanzas del evento') : null,
       esSocio() ? el('a', { class: 'boton borde ancho', href: `#/evento/${ev.id}/editar` }, 'Editar evento') : null),
     gastos,
   );
@@ -354,10 +354,11 @@ async function vistaFormulario(id) {
     campo('Tipo de evento', 'tipo', ev?.tipo, { required: true, placeholder: 'Casamiento, cumpleaños de 15, empresa…' }),
     el('div', { class: 'fila-campos' }, campo('Cliente', 'cliente', ev?.cliente), campo('Lugar', 'lugar', ev?.lugar)),
     el('div', { class: 'fila-campos' }, campo('Servicio', 'servicio', ev?.servicio), campo('Vehículo', 'vehiculo', ev?.vehiculo)),
-    el('label', { class: 'casilla casilla-edel' }, casillaEdel, 'Salón Edelweiss (no es de Tesoro)'),
+    // Un evento con presupuesto o de varios días es de Tesoro: no se ofrece la casilla.
+    ev?.presupuesto || ev?.dias ? null : el('label', { class: 'casilla casilla-edel' }, casillaEdel, 'Salón Edelweiss (no es de Tesoro)'),
     el('label', { class: 'campo' }, 'Notas para el equipo', observaciones),
     zonaMonto,
-  ]);
+  ].filter(Boolean));
   zonaMonto.append(...[
     ev && esOtroDia(ev)
       ? el('div', { class: 'linea-plata' }, el('span', {}, 'Monto del evento', el('small', {}, 'Está en el ', el('a', { href: `#/evento/${ev.dias.principalId}` }, 'día principal'))), el('strong', {}, 'Otro día'))

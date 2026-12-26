@@ -15,7 +15,7 @@ const socios = (db) => db.prepare('SELECT id, nombre FROM personas WHERE es_soci
 const suma = (lista, f = (x) => x) => lista.reduce((s, x) => s + (f(x) ?? 0), 0);
 
 export function cuentaEvento(db, eventoId) {
-  const e = db.prepare('SELECT id, fecha, tipo, lugar, cliente, estado, monto, origen, parte_de FROM eventos WHERE id = ?').get(eventoId);
+  const e = db.prepare('SELECT id, fecha, tipo, lugar, cliente, estado, monto, origen, parte_de, edelweiss FROM eventos WHERE id = ?').get(eventoId);
   if (!e) return null;
   const personal = db.prepare(`SELECT p.id personaId, p.nombre, p.es_socio esSocio, a.monto, a.pagado_en pagadoEn
     FROM asignaciones a JOIN personas p ON p.id = a.persona_id WHERE a.evento_id = ? ORDER BY p.nombre COLLATE NOCASE`).all(eventoId)
@@ -45,6 +45,7 @@ export function cuentaEvento(db, eventoId) {
     faltanMontos: personal.some((p) => !p.esSocio && p.monto == null),
     historia: e.origen === 'finanzas-2026',
     parteDe,
+    edelweiss: !!e.edelweiss,
   };
 }
 

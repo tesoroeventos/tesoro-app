@@ -180,10 +180,11 @@ export function cargar(db, p, { borrarSueltos = false, archivosDir = null } = {}
         if (per) gente.push([per, g]); else faltan.push(g.nombre.trim());
       }
       const obs = [e.observaciones?.trim(), faltan.length ? `Personal sin cargar en la app: ${faltan.join(', ')}` : null].filter(Boolean).join('\n');
+      const edel = p.origen !== 'finanzas-2026' && normalizar(e.lugar).includes('edelweiss');
       const id = Number(insEvento.run({
         fecha: e.fecha, estado: e.estado, tipo: e.tipo.trim(), cliente: e.cliente ?? null, lugar: e.lugar ?? null, servicio: e.servicio ?? null,
-        vehiculo: e.vehiculo ?? null, observaciones: obs || null, monto: e.monto ?? null, origen: p.origen, creado: ahora,
-        edelweiss: normalizar(e.lugar).includes('edelweiss') ? 1 : 0,
+        vehiculo: e.vehiculo ?? null, observaciones: obs || null, monto: edel ? null : e.monto ?? null, origen: p.origen, creado: ahora,
+        edelweiss: edel ? 1 : 0,
       }).lastInsertRowid);
       for (const [per, gOriginal] of gente) {
         const pagoApp = mantener.get(`${claveEvento(e.fecha, e.tipo)}|${normalizar(gOriginal.nombre)}`);

@@ -47,7 +47,7 @@ export const fechasDe = (p) => (p.fechas ? JSON.parse(p.fechas) : p.fecha_evento
 function sumarDias(db, principalId, fechas, ahora) {
   const principal = db.prepare('SELECT * FROM eventos WHERE id = ?').get(principalId);
   const cubiertas = new Set([principal.fecha, ...db.prepare('SELECT fecha FROM eventos WHERE parte_de = ?').all(principalId).map((e) => e.fecha)]);
-  const candidatos = db.prepare(`SELECT e.id, e.tipo FROM eventos e WHERE e.fecha = ? AND e.id != ? AND e.parte_de IS NULL AND e.monto IS NULL
+  const candidatos = db.prepare(`SELECT e.id, e.tipo FROM eventos e WHERE e.fecha = ? AND e.id != ? AND e.parte_de IS NULL AND e.monto IS NULL AND e.edelweiss = 0
     AND e.estado != 'Cancelado' AND NOT EXISTS (SELECT 1 FROM presupuestos p WHERE p.evento_id = e.id)
     AND NOT EXISTS (SELECT 1 FROM eventos h WHERE h.parte_de = e.id) ORDER BY e.id`);
   const usar = db.prepare("UPDATE eventos SET parte_de = ?, estado = 'Confirmado', actualizado = ? WHERE id = ?");

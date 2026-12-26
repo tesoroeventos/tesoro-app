@@ -8,6 +8,14 @@ import { faltaCobrar, CATEGORIAS_GENERALES, gastosGeneralesMes, leerFinanzasDesd
 const mesDe = (q) => (/^\d{4}-\d{2}$/.test(String(q ?? '')) ? q : hoyAR().slice(0, 7));
 const montoValido = (v) => v === null || (Number.isInteger(v) && v >= 0);
 
+// Los eventos del salón Edelweiss no son de Tesoro: no llevan monto ni cobros.
+function frenarEdelweiss(req, res, next) {
+  if (req.app.locals.db.prepare('SELECT edelweiss FROM eventos WHERE id = ?').get(Number(req.params.id))?.edelweiss) {
+    return res.status(409).json({ error: 'Ese evento es del salón Edelweiss, no de Tesoro' });
+  }
+  next();
+}
+
 export function rutasFinanzas() {
   const r = Router();
   const db = (req) => req.app.locals.db;
@@ -94,7 +102,7 @@ export function rutasFinanzas() {
     res.status(204).end();
   });
 
-  r.put('/finanzas/eventos/:id/monto', requiereAdmin, frenarHistoria, (req, res) => {
+  r.put('/finanzas/eventos/:id/monto', requiereAdmin, frenarHistoria, frenarEdelweiss, (req, res) => {
     const d = db(req);
     const id = Number(req.params.id);
     if (!d.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });
@@ -106,7 +114,7 @@ export function rutasFinanzas() {
     res.status(204).end();
   });
 
-  r.post('/finanzas/eventos/:id/cobros', requiereAdmin, (req, res) => {
+  r.post('/finanzas/eventos/:id/cobros', requiereAdmin, frenarEdelweiss, (req, res) => {
     const d = db(req);
     const id = Number(req.params.id);
     if (!d.prepare('SELECT 1 FROM eventos WHERE id = ?').get(id)) return res.status(404).json({ error: 'No existe ese evento' });

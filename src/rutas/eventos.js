@@ -21,6 +21,20 @@ function estadoHoja(db, eventoId) {
   return f ? (f.pub ? 'publicada' : 'borrador') : null;
 }
 
+// Por qué un evento de Tesoro no puede pasar a Edelweiss (null si puede): no tiene que quedar plata de Tesoro colgada.
+function motivoNoEdelweiss(db, id) {
+  const e = db.prepare('SELECT parte_de FROM eventos WHERE id = ?').get(id);
+  if (e.parte_de != null || db.prepare('SELECT 1 FROM eventos WHERE parte_de = ?').get(id)) {
+    return 'Este evento es parte de un evento de Tesoro de varios días: no puede ser de Edelweiss';
+  }
+  const hay = (sql) => !!db.prepare(sql).get(id);
+  if (hay('SELECT 1 FROM cobros WHERE evento_id = ?') || hay('SELECT 1 FROM gastos WHERE evento_id = ?')
+    || hay('SELECT 1 FROM asignaciones WHERE evento_id = ? AND pagado_en IS NOT NULL')) {
+    return 'Este evento ya tiene plata de Tesoro (cobros, gastos o pagos): no puede pasar a Edelweiss';
+  }
+  return null;
+}
+
 // Día N de M para los eventos de varios días (el principal y los que son parte de él).
 function diasDe(db, fila) {
   const principalId = fila.parte_de ?? fila.id;
@@ -63,8 +77,11 @@ function validar(db, body, idEvento) {
   }
   const datos = { fecha, estado: body.estado, tipo, monto };
   for (const c of TEXTOS) datos[c] = body[c] == null ? null : String(body[c]).trim() || null;
-  // Salón Edelweiss: si no viene la casilla, sale del lugar. Esos eventos no llevan monto.
-  datos.edelweiss = (typeof body.edelweiss === 'boolean' ? body.edelweiss : (datos.lugar ?? '').toLowerCase().includes('edelweiss')) ? 1 : 0;
+  // Salón Edelweiss: si no viene la casilla, un evento nuevo lo saca del lugar y uno existente conserva lo guardado.
+  // Esos eventos no llevan monto.
+  const guardado = idEvento ? db.prepare('SELECT edelweiss FROM eventos WHERE id = ?').get(idEvento)?.edelweiss : null;
+  datos.edelweiss = (typeof body.edelweiss === 'boolean' ? body.edelweiss
+    : guardado != null ? !!guardado : (datos.lugar ?? '').toLowerCase().includes('edelweiss')) ? 1 : 0;
   if (datos.edelweiss) datos.monto = null;
 
   const yaAsignados = new Set(idEvento
@@ -176,6 +193,10 @@ export function rutasEventos() {
     if (fila.parte_de != null && datos.monto != null) return res.status(400).json({ error: 'El monto de un evento de varios días va en el día principal' });
     const pr = presupuestoDeEvento(db, id);
     if (pr && datos.edelweiss) return res.status(409).json({ error: 'Este evento tiene un presupuesto de Tesoro: no puede ser de Edelweiss' });
+    if (datos.edelweiss && !db.prepare('SELECT edelweiss FROM eventos WHERE id = ?').get(id).edelweiss) {
+      const motivo = motivoNoEdelweiss(db, id);
+      if (motivo) return res.status(409).json({ error: motivo });
+    }
     if (pr) datos.monto = pr.total; // el monto lo pone el presupuesto
     db.transaction(() => {
       // Si se cancela uno se cancela el otro; si el evento vuelve, el presupuesto vuelve a Confirmado.

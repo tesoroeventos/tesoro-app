@@ -103,7 +103,7 @@ export function rutasGastos() {
     res.json(req.app.locals.db.prepare(`SELECT g.id, g.evento_id eventoId, e.tipo evento, e.fecha, g.persona_id personaId, p.nombre, g.concepto, g.monto,
         g.foto_archivo IS NOT NULL tieneFoto
       FROM gastos g JOIN eventos e ON e.id = g.evento_id LEFT JOIN personas p ON p.id = g.persona_id
-      WHERE g.estado = 'Pendiente' AND e.estado != 'Cancelado' ORDER BY e.fecha, g.id`).all().map((g) => ({ ...g, tieneFoto: !!g.tieneFoto })));
+      WHERE g.estado = 'Pendiente' AND e.estado != 'Cancelado' AND e.edelweiss = 0 ORDER BY e.fecha, g.id`).all().map((g) => ({ ...g, tieneFoto: !!g.tieneFoto })));
   });
 
   return r;
