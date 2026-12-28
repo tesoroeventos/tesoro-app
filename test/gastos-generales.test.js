@@ -23,7 +23,7 @@ test('resta de la ganancia y del reparto', async () => {
   assert.equal(r.gastosGenerales, 100000);
   assert.equal(r.ganancia, 900000);
   const por = Object.fromEntries(r.porSocio.map((s) => [s.nombre, s.monto]));
-  assert.deepEqual(por, { Lucas: 550000, Matias: 450000 });
+  assert.deepEqual(por, { Lucas: 450000, Matias: 450000 });
   const lista = (await adm('get', '/api/finanzas/gastos-generales?mes=2026-11').expect(200)).body;
   assert.deepEqual(lista, [{ id, fecha: '2026-11-15', concepto: 'Monotributo', categoria: 'Impuestos', monto: 100000, pagadoPor: { personaId: ids.lucas, nombre: 'Lucas' }, nota: null, deLaPlanilla: false }]);
   await adm('put', `/api/finanzas/gastos-generales/${id}`, gasto(ids, { monto: 50000, pagado_por: null })).expect(204);

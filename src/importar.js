@@ -200,8 +200,9 @@ export function cargar(db, p, { borrarSueltos = false, archivosDir = null } = {}
       cargados += 1;
     });
     const socio = (n) => (n == null ? null : [...personas.values()].find((x) => x.es_socio && normalizar(x.nombre) === normalizar(n))?.id ?? null);
-    const insGeneral = db.prepare('INSERT INTO gastos_generales (fecha, concepto, categoria, monto, pagado_por, nota, origen, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    lista(p.gastosGenerales).forEach((g) => insGeneral.run(g.fecha, g.concepto.trim(), g.categoria, g.monto, socio(g.pagadoPor), g.nota ?? null, p.origen, ahora));
+    // Lo que un socio pagó en la época de la planilla se toma como ya devuelto.
+    const insGeneral = db.prepare('INSERT INTO gastos_generales (fecha, concepto, categoria, monto, pagado_por, nota, origen, devuelto_en, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    lista(p.gastosGenerales).forEach((g) => { const quien = socio(g.pagadoPor); insGeneral.run(g.fecha, g.concepto.trim(), g.categoria, g.monto, quien, g.nota ?? null, p.origen, quien ? g.fecha : null, ahora); });
     if (p.finanzasDesde) {
       db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('finanzas_desde', ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor").run(p.finanzasDesde);
     }

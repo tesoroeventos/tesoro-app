@@ -23,12 +23,9 @@ for (const m of p.porMes) {
   const s = resumenMes(db, m.mes, hoy);
   const comparar = [['facturado', m.facturado, s.facturado], ['cobrado', m.cobrado, s.cobrado], ['gastosGenerales', m.gastosGenerales, s.gastosGenerales], ['ganancia', m.ganancia, s.ganancia]];
   for (const [k, a, b] of comparar) if (a !== b) diferencias.push(`${m.mes} ${k}: previa ${a}, app ${b}`);
-  // Lo que reparten los socios = ganancia + lo que alguno puso de su bolsillo (se le devuelve). Tolerancia: redondeo de $1 por evento.
-  const devuelto = db.prepare("SELECT coalesce(sum(monto), 0) t FROM gastos_generales WHERE pagado_por IS NOT NULL AND substr(fecha, 1, 7) = ?").get(m.mes).t
-    + db.prepare(`SELECT coalesce(sum(g.monto), 0) t FROM gastos g JOIN eventos e ON e.id = g.evento_id JOIN personas p ON p.id = g.persona_id
-      WHERE p.es_socio = 1 AND g.estado = 'Aprobado' AND substr(e.fecha, 1, 7) = ?`).get(m.mes).t;
+  // El reparto es solo la ganancia (lo que un socio puso de su bolsillo va aparte, en "A devolver a socios").
   const reparto = s.porSocio.reduce((t, x) => t + x.monto, 0);
-  if (Math.abs(reparto - s.ganancia - devuelto) > s.eventos + 2) diferencias.push(`${m.mes} reparto: ${reparto} contra ganancia ${s.ganancia} + devuelto ${devuelto}`);
+  if (Math.abs(reparto - s.ganancia) > s.eventos + 2) diferencias.push(`${m.mes} reparto: ${reparto} contra ganancia ${s.ganancia}`);
   console.log(`${m.mes}  ganancia ${s.ganancia}  ${s.porSocio.map((x) => `${x.nombre} ${x.monto}`).join('  ')}`);
 }
 // Lo pendiente de 2026 tiene que poder cobrarse y pagarse.

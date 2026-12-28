@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS gastos_generales (
   pagado_por INTEGER REFERENCES personas(id),
   nota TEXT,
   origen TEXT,
+  devuelto_en TEXT,
   creado TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS gastos_generales_fecha ON gastos_generales(fecha);

@@ -3,7 +3,7 @@ import { leerMonto, pesos } from './montos.js';
 import { etiquetaDia, hoyTexto } from './fechas-app.js';
 import { guardado, sesion, esSocio, el, icono, aviso, ErrorApi, api, ir, abrirDialogo, cerrarDialogo, confirmar } from './base.js';
 import { vistaNovedades, vistaNovedad, vistaFormularioNovedad, barraPestanas } from './novedades.js';
-import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda, vistaFaltaCobrar } from './finanzas.js';
+import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendientes, vistaDeudas, vistaDeuda, vistaFaltaCobrar, vistaDevoluciones, vistaDevolucion } from './finanzas.js';
 import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
 import { vistaCargar } from './importar.js';
@@ -505,6 +505,8 @@ async function mostrar() {
     else if (hash === '#/finanzas/gastos' && esSocio()) { vista = await vistaGastosPendientes(); pestana = 'finanzas'; }
     else if (hash === '#/finanzas/deudas' && esSocio()) { vista = await vistaDeudas(); pestana = 'finanzas'; }
     else if (hash === '#/finanzas/falta-cobrar' && esSocio()) { vista = await vistaFaltaCobrar(); pestana = 'finanzas'; }
+    else if (hash === '#/finanzas/devoluciones' && esSocio()) { vista = await vistaDevoluciones(); pestana = 'finanzas'; }
+    else if (/^#\/finanzas\/devolucion\/\d+$/.test(hash) && esSocio()) { vista = await vistaDevolucion(Number(hash.split('/').pop())); pestana = 'finanzas'; }
     else if ((m = hash.match(/^#\/finanzas\/deuda\/(\d+)$/)) && esSocio()) { vista = await vistaDeuda(Number(m[1])); pestana = 'finanzas'; }
     else if ((m = hash.match(/^#\/finanzas\/evento\/(\d+)$/)) && esSocio()) { vista = await vistaEventoFinanzas(Number(m[1])); pestana = 'finanzas'; }
     else if (hash === '#/presupuestos' && esSocio()) { vista = await vistaPresupuestos(); pestana = 'presupuestos'; }
@@ -531,9 +533,10 @@ async function mostrar() {
       let barra = barraPestanas(pestana, null);
       raiz.replaceChildren(vista, barra);
       // Los números de las pestañas llegan aparte: la pantalla no espera estas consultas.
-      Promise.allSettled([api('/novedades'), esSocio() ? api('/finanzas/gastos-pendientes') : null, esSocio() ? api('/finanzas/para-cargar') : null]).then(([nov, gas, car]) => {
+      Promise.allSettled([api('/novedades'), esSocio() ? api('/finanzas/gastos-pendientes') : null, esSocio() ? api('/finanzas/para-cargar') : null,
+        esSocio() ? api('/finanzas/devoluciones') : null]).then(([nov, gas, car, dev]) => {
         if (miTurno !== turno) return;
-        const finanzas = (gas.value?.length ?? 0) + (car.value?.length ?? 0);
+        const finanzas = (gas.value?.length ?? 0) + (car.value?.length ?? 0) + (dev.value?.length ?? 0);
         const nueva = barraPestanas(pestana, { novedades: nov.value ?? null, finanzas });
         barra.replaceWith(nueva);
         barra = nueva;

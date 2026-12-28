@@ -106,9 +106,10 @@ function seccionGastosGenerales(mes, lista, socios) {
 
 export async function vistaFinanzas() {
   const mes = mesVisto;
-  const [r, eventos, paraCargar, gastos, deudas, generales, personas, porCobrar] = await Promise.all([
+  const [r, eventos, paraCargar, gastos, deudas, generales, personas, porCobrar, aDevolver] = await Promise.all([
     api(`/finanzas/resumen?mes=${mes}`), api(`/finanzas/eventos?mes=${mes}`), api('/finanzas/para-cargar'), api('/finanzas/gastos-pendientes'), api('/finanzas/deudas'),
-    api(`/finanzas/gastos-generales?mes=${mes}`), api('/personas'), api('/finanzas/falta-cobrar')]);
+    api(`/finanzas/gastos-generales?mes=${mes}`), api('/personas'), api('/finanzas/falta-cobrar'), api('/finanzas/devoluciones')]);
+  const totalADevolver = aDevolver.reduce((s, d) => s + d.total, 0);
   const totalPorCobrar = porCobrar.reduce((s, e) => s + e.falta, 0);
   const socios = personas.filter((p) => p.es_socio && p.activo);
   const cambiar = (delta) => { mesVisto = moverMes(mesVisto, delta); ir('#/finanzas'); };
@@ -126,8 +127,8 @@ export async function vistaFinanzas() {
       el('button', { class: 'icono-boton', 'aria-label': 'Mes siguiente', style: 'transform: scaleX(-1)', onclick: () => cambiar(1) }, icono('atras'))),
     el('div', { class: 'resumen-mes' },
       el('span', { class: 'resumen-etiqueta' }, 'Ganancia del mes'),
-      el('span', { class: 'resumen-ganancia' }, pesos(r.ganancia)),
-      el('div', { class: 'socios-mes' }, r.porSocio.map((s) => el('div', {}, el('span', {}, `Le toca a ${s.nombre}`), el('strong', {}, pesos(s.monto))))),
+      el('span', { class: `resumen-ganancia${r.ganancia < 0 ? ' en-perdida' : ''}` }, pesos(r.ganancia)),
+      repartoSocios(r.ganancia, r.porSocio, (s) => el('div', {}, el('span', {}, `Le toca a ${s.nombre}`), el('strong', {}, pesos(s.monto))), 'socios-mes'),
       el('div', { class: 'datos-mes' },
         dato('Facturado', r.facturado), dato('Cobrado', r.cobrado), dato('Falta cobrar', r.pendienteCobro), dato('Falta pagar al personal', r.pendientePersonal),
         dato('Gastos generales', r.gastosGenerales)),
@@ -136,7 +137,8 @@ export async function vistaFinanzas() {
       acceso('#/finanzas/pagos', 'Para cargar pagos', paraCargar.length ? `${cuantos(paraCargar.length, 'evento', 'eventos')} con personas sin monto` : 'Está todo cargado', paraCargar.length),
       acceso('#/finanzas/gastos', 'Gastos para aprobar', gastos.length ? 'Cargados por el equipo' : 'No hay gastos esperando', gastos.length),
       acceso('#/finanzas/falta-cobrar', 'Falta cobrar', porCobrar.length ? `${pesos(totalPorCobrar)} de ${cuantos(porCobrar.length, 'evento', 'eventos')}, de todos los meses` : 'Está todo cobrado', porCobrar.length),
-      acceso('#/finanzas/deudas', 'A pagar al personal', deudas.length ? `${pesos(totalDeuda)} entre ${cuantos(deudas.length, 'persona', 'personas')}` : 'No se le debe a nadie', deudas.length)),
+      acceso('#/finanzas/deudas', 'A pagar al personal', deudas.length ? `${pesos(totalDeuda)} entre ${cuantos(deudas.length, 'persona', 'personas')}` : 'No se le debe a nadie', deudas.length),
+      acceso('#/finanzas/devoluciones', 'A devolver a socios', aDevolver.length ? `${pesos(totalADevolver)}: ${aDevolver.map((d) => d.nombre).join(' y ')} puso de su bolsillo` : 'No hay nada para devolver', aDevolver.length)),
     el('h2', { class: 'seccion' }, `Eventos de ${MESES[Number(mes.slice(5)) - 1].toLowerCase()}`),
     eventos.length ? eventos.map(filaEventoFinanzas)
       : el('p', { class: 'vacio' }, 'No hay eventos confirmados de este mes que ya hayan pasado. Un evento entra en finanzas desde el día que se hace.'),
@@ -243,7 +245,7 @@ export async function vistaEventoFinanzas(id) {
     : el('div', { class: 'cuenta' },
       linea('Monto', pesos(c.monto)), linea('Personal', `− ${pesos(c.totalPersonal)}`), linea('Gastos', `− ${pesos(c.totalGastos)}`),
       linea('Ganancia', pesos(c.ganancia), 'total'),
-      c.porSocio.map((s) => linea(`Le toca a ${s.nombre}`, pesos(s.monto), 'socio')),
+      repartoSocios(c.ganancia, c.porSocio, (s) => linea(`Le toca a ${s.nombre}`, pesos(s.monto), 'socio')),
       c.faltanMontos ? el('p', { class: 'nota', style: 'margin-top: 6px' }, 'Hay personas sin monto: la ganancia todavía puede bajar.') : null);
 
   const sub = (t, extra) => el('div', { class: 'barra', style: 'margin: 26px 0 4px' }, el('h2', { style: 'font-size: 22px' }, t), extra ?? null);
@@ -314,6 +316,51 @@ export async function vistaGastosPendientes() {
 }
 
 /* ---------- a pagar al personal ---------- */
+// "Le toca a" solo cuando hay ganancia para repartir: nunca muestra montos negativos.
+function repartoSocios(ganancia, porSocio, fila, clase = null) {
+  if (ganancia == null) return porSocio.map(fila);
+  if (ganancia <= 0) return el('p', { class: 'sin-reparto' }, ganancia < 0 ? 'No hay ganancia para repartir: el mes cerró en pérdida.' : 'No hay ganancia para repartir.');
+  return clase ? el('div', { class: clase }, porSocio.map(fila)) : porSocio.map(fila);
+}
+
+/* ---------- a devolver a socios ---------- */
+export async function vistaDevoluciones() {
+  const lista = await api('/finanzas/devoluciones');
+  return el('section', {},
+    volver('#/finanzas', 'Finanzas'),
+    el('h1', { style: 'margin: 6px 0 4px; font-size: 34px' }, 'A devolver a socios'),
+    el('p', { class: 'nota', style: 'margin: 0 0 12px; display: block' }, 'Lo que cada uno puso de su bolsillo para Tesoro y todavía no se le devolvió.'),
+    lista.length ? lista.map((d) => el('a', { class: 'persona', href: `#/finanzas/devolucion/${d.personaId}`, style: 'text-decoration: none; color: var(--tiza)' },
+      el('span', {}, el('span', { class: 'nom' }, d.nombre), el('span', { class: 'sub' }, cuantos(d.items.length, 'gasto', 'gastos'))),
+      el('span', { class: 'monto' }, pesos(d.total))))
+      : el('p', { class: 'vacio' }, 'No hay nada para devolver.'));
+}
+
+export async function vistaDevolucion(personaId) {
+  const d = (await api('/finanzas/devoluciones')).find((x) => x.personaId === personaId);
+  if (!d) {
+    return el('section', {}, volver('#/finanzas/devoluciones', 'A devolver'), el('h1', { style: 'margin-top: 6px' }, 'Está todo devuelto'),
+      el('p', { class: 'subtitulo' }, 'A este socio no se le debe nada.'));
+  }
+  const devolver = async (ev) => {
+    if (!(await confirmar(`Devolver a ${d.nombre}`, `Se marca todo como devuelto hoy: ${pesos(d.total)}.`, 'Marcar devuelto'))) return;
+    ev.target.disabled = true;
+    try { const r = await api(`/finanzas/devoluciones/${personaId}/devolver`, { metodo: 'POST' }); aviso(`Devuelto: ${pesos(r.total)} a ${d.nombre}`); ir('#/finanzas/devoluciones'); } catch (e) { fallo(e); ev.target.disabled = false; }
+  };
+  return el('section', {},
+    volver('#/finanzas/devoluciones', 'A devolver'),
+    el('h1', { style: 'margin: 6px 0 12px; font-size: 38px' }, d.nombre),
+    d.items.map((it) => el('div', { class: 'gasto-fila' },
+      el('div', { class: 'gasto-cuerpo' },
+        el('span', { class: 'gasto-concepto' }, it.concepto),
+        it.tipo === 'gasto'
+          ? el('a', { class: 'gasto-linea', href: `#/finanzas/evento/${it.eventoId}` }, `${etiquetaDia(it.fecha)}, gasto de ${it.evento}`)
+          : el('span', { class: 'gasto-linea' }, `${etiquetaDia(it.fecha)}, gasto general`)),
+      el('span', { class: 'monto' }, pesos(it.monto)))),
+    el('div', { class: 'total-vivo', style: 'margin-top: 16px' }, el('span', {}, 'Total'), el('strong', {}, pesos(d.total))),
+    el('button', { class: 'boton primario', style: 'margin-top: 14px; width: 100%', onclick: devolver }, 'Marcar devuelto'));
+}
+
 export async function vistaDeudas() {
   const deudas = await api('/finanzas/deudas');
   return el('section', {},

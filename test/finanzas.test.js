@@ -38,7 +38,7 @@ test('ganancia y parte de cada socio', () => {
   assert.equal(c.totalPersonal, 75000);
   assert.equal(c.totalGastos, 35000);
   assert.equal(c.ganancia, 790000);
-  assert.deepEqual(c.porSocio.map((s) => [s.nombre, s.monto]), [['Lucas', 395000], ['Matias', 405000]]);
+  assert.deepEqual(c.porSocio.map((s) => [s.nombre, s.monto]), [['Lucas', 395000], ['Matias', 395000]]);
   assert.equal(c.personal.find((p) => p.nombre === 'Matias').esSocio, true);
   assert.equal(c.faltanMontos, false);
 });
@@ -131,7 +131,7 @@ test('resumen por mes del evento', () => {
   assert.equal(r.pendienteCobro, 600000);
   assert.equal(r.pendientePersonal, 75000);
   assert.equal(r.ganancia, 790000);
-  assert.deepEqual(r.porSocio.map((s) => [s.nombre, s.monto]), [['Lucas', 395000], ['Matias', 405000]]);
+  assert.deepEqual(r.porSocio.map((s) => [s.nombre, s.monto]), [['Lucas', 395000], ['Matias', 395000]]);
   assert.equal(resumenMes(b.db, '2026-11', '2027-02-10').cobrado, 0);
 });
 

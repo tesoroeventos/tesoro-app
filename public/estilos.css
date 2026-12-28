@@ -470,3 +470,7 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .marca-edel { align-self: flex-start; font-size: 13px; font-weight: 600; color: #D6BCFA; background: rgba(183, 148, 244, 0.16); border-radius: 999px; padding: 1px 9px; }
 .casilla-edel { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 16px; }
 .casilla-edel input { width: 22px; height: 22px; }
+
+/* Reparto y devoluciones */
+.resumen-ganancia.en-perdida { color: var(--cancelado); }
+.sin-reparto { margin: 6px 0 0; font-size: 15px; color: var(--niebla); }

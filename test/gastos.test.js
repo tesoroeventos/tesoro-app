@@ -52,12 +52,12 @@ test('aprobado suma en deudas; rechazado no', async () => {
   assert.equal(pend.length, 0);
 });
 
-test('gasto aprobado del socio suma a su parte', async () => {
+test('gasto aprobado del socio no suma a su parte: queda a devolver', async () => {
   const { tAd, matias, cargar, db, ev } = await preparar();
   await cargar(tAd, { persona_id: matias, concepto: 'Nafta', monto: 10000 }).expect(201);
   const c = cuentaEvento(db, ev);
   assert.equal(c.ganancia, 70000);
-  assert.deepEqual(c.porSocio.map((s) => [s.nombre, s.monto]), [['Lucas', 35000], ['Matias', 45000]]);
+  assert.deepEqual(c.porSocio.map((s) => [s.nombre, s.monto]), [['Lucas', 35000], ['Matias', 35000]]);
 });
 
 test('el equipo solo ve los gastos de la persona pedida y sin persona da 400', async () => {

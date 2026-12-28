@@ -69,6 +69,11 @@ const MIGRACIONES = [
       AND NOT EXISTS (SELECT 1 FROM eventos h WHERE h.parte_de = eventos.id)
       AND NOT EXISTS (SELECT 1 FROM cobros c WHERE c.evento_id = eventos.id)`);
   },
+  // 7: lo que un socio paga de su bolsillo queda a devolver hasta que se marca como devuelto.
+  (db) => {
+    const cols = db.prepare('PRAGMA table_info(gastos_generales)').all().map((c) => c.name);
+    if (!cols.includes('devuelto_en')) db.exec('ALTER TABLE gastos_generales ADD COLUMN devuelto_en TEXT');
+  },
 ];
 
 function migrar(db) {

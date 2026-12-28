@@ -3,7 +3,7 @@ import { requiereAdmin } from '../auth.js';
 import { hoyAR, esFechaValida } from '../fechas.js';
 import { presupuestoDeEvento } from './presupuestos.js';
 import { frenarHistoria, NO_SE_CAMBIA } from '../historia.js';
-import { faltaCobrar, CATEGORIAS_GENERALES, gastosGeneralesMes, leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
+import { devoluciones, devolver, faltaCobrar, CATEGORIAS_GENERALES, gastosGeneralesMes, leerFinanzasDesde, cuentaEvento, eventosEnFinanzas, paraCargarPagos, deudas, pagarDeuda, resumenMes } from '../finanzas.js';
 
 const mesDe = (q) => (/^\d{4}-\d{2}$/.test(String(q ?? '')) ? q : hoyAR().slice(0, 7));
 const montoValido = (v) => v === null || (Number.isInteger(v) && v >= 0);
@@ -60,7 +60,9 @@ export function rutasFinanzas() {
   r.put('/finanzas/gastos-generales/:id', requiereAdmin, frenarGeneralDeHistoria, (req, res) => {
     const g = gastoGeneral(req);
     if (g.error) return res.status(400).json({ error: g.error });
-    const r2 = db(req).prepare('UPDATE gastos_generales SET fecha = ?, concepto = ?, categoria = ?, monto = ?, pagado_por = ?, nota = ? WHERE id = ?').run(...g.fila, Number(req.params.id));
+    // Si cambia quién lo pagó, vuelve a quedar a devolver.
+    const r2 = db(req).prepare(`UPDATE gastos_generales SET devuelto_en = CASE WHEN pagado_por IS ? THEN devuelto_en ELSE NULL END,
+      fecha = ?, concepto = ?, categoria = ?, monto = ?, pagado_por = ?, nota = ? WHERE id = ?`).run(g.fila[4], ...g.fila, Number(req.params.id));
     if (!r2.changes) return res.status(404).json({ error: 'Ese gasto no existe' });
     res.status(204).end();
   });
@@ -70,6 +72,8 @@ export function rutasFinanzas() {
     res.status(204).end();
   });
 
+  r.get('/finanzas/devoluciones', requiereAdmin, (req, res) => res.json(devoluciones(db(req), hoyAR())));
+  r.post('/finanzas/devoluciones/:personaId/devolver', requiereAdmin, (req, res) => res.json(devolver(db(req), Number(req.params.personaId), hoyAR())));
   r.get('/finanzas/falta-cobrar', requiereAdmin, (req, res) => res.json(faltaCobrar(db(req), hoyAR())));
   r.get('/finanzas/resumen', requiereAdmin, (req, res) => res.json(resumenMes(db(req), mesDe(req.query.mes), hoyAR())));
   r.get('/finanzas/eventos', requiereAdmin, (req, res) => res.json(eventosEnFinanzas(db(req), mesDe(req.query.mes), hoyAR())));

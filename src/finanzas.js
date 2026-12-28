@@ -37,7 +37,8 @@ export function cuentaEvento(db, eventoId) {
   const lista = socios(db);
   const porSocio = lista.map((s) => ({
     personaId: s.id, nombre: s.nombre,
-    monto: ganancia == null ? null : Math.round(ganancia / lista.length) + suma(aprobados.filter((g) => g.personaId === s.id), (g) => g.monto),
+    // Solo la parte de la ganancia: lo que el socio puso de su bolsillo va en "A devolver a socios".
+    monto: ganancia == null ? null : Math.round(ganancia / lista.length),
   }));
   return {
     eventoId: e.id, fecha: e.fecha, tipo: e.tipo, lugar: e.lugar, cliente: e.cliente, estado: e.estado, monto: e.monto,
@@ -109,6 +110,40 @@ export function pagarDeuda(db, personaId, hoy) {
   })();
 }
 
+// Lo que cada socio puso de su bolsillo y todavía no se le devolvió, de cualquier mes.
+function itemsADevolver(db, hoy, personaId = null) {
+  const filtro = personaId == null ? '' : 'AND p.id = @personaId';
+  const generales = db.prepare(`SELECT 'general' tipo, g.id, p.id personaId, p.nombre, g.fecha, g.concepto, g.monto, NULL eventoId, NULL evento
+    FROM gastos_generales g JOIN personas p ON p.id = g.pagado_por
+    WHERE p.es_socio = 1 AND g.devuelto_en IS NULL AND g.fecha >= @desde ${filtro}`).all({ personaId, desde: desde(db) });
+  const gastos = db.prepare(`SELECT 'gasto' tipo, g.id, p.id personaId, p.nombre, e.fecha, g.concepto, g.monto, e.id eventoId, e.tipo evento
+    FROM gastos g JOIN eventos e ON e.id = g.evento_id JOIN personas p ON p.id = g.persona_id
+    WHERE ${EN_FINANZAS} AND p.es_socio = 1 AND g.estado = 'Aprobado' AND g.pagado_en IS NULL ${filtro}`).all({ hoy, personaId, desde: desde(db) });
+  return [...generales, ...gastos].sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+export function devoluciones(db, hoy) {
+  const porSocio = new Map();
+  for (const it of itemsADevolver(db, hoy)) {
+    if (!porSocio.has(it.personaId)) porSocio.set(it.personaId, { personaId: it.personaId, nombre: it.nombre, total: 0, items: [] });
+    const d = porSocio.get(it.personaId);
+    d.total += it.monto;
+    const { personaId, nombre, ...item } = it;
+    d.items.push(item);
+  }
+  return [...porSocio.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+export function devolver(db, personaId, hoy) {
+  return db.transaction(() => {
+    const items = itemsADevolver(db, hoy, personaId);
+    const general = db.prepare('UPDATE gastos_generales SET devuelto_en = ? WHERE id = ? AND devuelto_en IS NULL');
+    const gasto = db.prepare('UPDATE gastos SET pagado_en = ? WHERE id = ? AND pagado_en IS NULL');
+    for (const it of items) (it.tipo === 'general' ? general : gasto).run(hoy, it.id);
+    return { total: suma(items, (i) => i.monto) };
+  })();
+}
+
 // Gastos generales de un mes que entran en finanzas (desde "Finanzas desde").
 export function gastosGeneralesMes(db, mes) {
   return db.prepare(`SELECT g.id, g.fecha, g.concepto, g.categoria, g.monto, g.pagado_por, p.nombre, g.nota, g.origen
@@ -124,12 +159,11 @@ export function resumenMes(db, mes, hoy) {
   const lista = socios(db);
   const porSocio = new Map(lista.map((s) => [s.id, { personaId: s.id, nombre: s.nombre, monto: 0 }]));
   for (const e of conMonto) for (const s of e.porSocio) if (porSocio.has(s.personaId)) porSocio.get(s.personaId).monto += s.monto;
-  // Los gastos generales se reparten entre los socios; al que los pagó de su bolsillo se le devuelven.
+  // Los gastos generales se reparten entre los socios. Lo que alguno pagó de su bolsillo va en "A devolver a socios".
   const generales = gastosGeneralesMes(db, mes);
   const gastosGenerales = suma(generales, (g) => g.monto);
   if (lista.length) {
     for (const s of porSocio.values()) s.monto -= Math.round(gastosGenerales / lista.length);
-    for (const g of generales) if (g.pagadoPor && porSocio.has(g.pagadoPor.personaId)) porSocio.get(g.pagadoPor.personaId).monto += g.monto;
   }
   const idsSocios = new Set(socios(db).map((s) => s.id));
   const pendientePersonal = suma(eventos, (e) => suma(e.personal.filter((p) => !p.esSocio && !p.pagadoEn), (p) => p.monto)
