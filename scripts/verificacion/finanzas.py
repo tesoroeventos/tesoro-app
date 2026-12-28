@@ -1,3 +1,4 @@
+import datetime
 # Recorrida de Finanzas: pagos del personal, gasto del equipo, cobros, ganancia por socio y pago de deudas.
 # Necesita semilla.sh corriendo. Crea un evento ya pasado (12/12/2026) con Nico, Lean, Matias y Lucas.
 import json, urllib.request
@@ -14,7 +15,9 @@ def api(ruta, cuerpo=None, token=None, metodo=None):
     with urllib.request.urlopen(req) as r: return json.loads(r.read() or 'null')
 TA = api('/ingreso/admin', {'usuario': 'matias', 'clave': 'clave-matias'})['token']
 personas = {p['nombre']: p['id'] for p in api('/personas', token=TA)}
-EV = api('/eventos', {'fecha': '2026-12-12', 'estado': 'Confirmado', 'tipo': 'Casamiento Pérez', 'lugar': 'Salón Los Pinos', 'monto': 1000000,
+# El evento es de hace dos días: el equipo solo ve las últimas dos semanas.
+HACE_2 = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+EV = api('/eventos', {'fecha': HACE_2, 'estado': 'Confirmado', 'tipo': 'Casamiento Pérez', 'lugar': 'Salón Los Pinos', 'monto': 1000000,
     'personal': [{'persona_id': personas[n]} for n in ('Nico', 'Lean', 'Matias', 'Lucas')]}, token=TA)['id']
 
 def entrar_socio(b):
@@ -71,9 +74,9 @@ with sync_playwright() as p:
     soc.fill('input[aria-label="Monto cobrado"]', '700.000'); soc.fill('input[aria-label="Nota del cobro"]', 'Saldo')
     soc.click('button:text-is("Agregar cobro")'); soc.wait_for_selector('.estado.cobro-Cobrado')
     cuenta = soc.inner_text('.cuenta')
-    # 1.000.000 − 140.000 − 45.000 = 815.000; a cada socio 407.500, Matias + 20.000 que puso
+    # 1.000.000 − 140.000 − 45.000 = 815.000; a cada socio 407.500. Los 20.000 que puso Matias van en "A devolver a socios".
     check('ganancia 815.000', '$ 815.000' in cuenta)
-    check('Matias 427.500 y Lucas 407.500', 'Le toca a Matias\n$ 427.500' in cuenta.replace('\t', '\n') and 'Le toca a Lucas\n$ 407.500' in cuenta.replace('\t', '\n'))
+    check('Matias y Lucas 407.500', 'Le toca a Matias\n$ 407.500' in cuenta.replace('\t', '\n') and 'Le toca a Lucas\n$ 407.500' in cuenta.replace('\t', '\n'))
     soc.screenshot(path=D + 'f4-evento.png', full_page=True)
 
     # Resumen del mes
