@@ -115,7 +115,7 @@ function itemsADevolver(db, hoy, personaId = null) {
   const filtro = personaId == null ? '' : 'AND p.id = @personaId';
   const generales = db.prepare(`SELECT 'general' tipo, g.id, p.id personaId, p.nombre, g.fecha, g.concepto, g.monto, NULL eventoId, NULL evento
     FROM gastos_generales g JOIN personas p ON p.id = g.pagado_por
-    WHERE p.es_socio = 1 AND g.devuelto_en IS NULL AND g.fecha >= @desde ${filtro}`).all({ personaId, desde: desde(db) });
+    WHERE g.devuelto_en IS NULL AND g.fecha >= @desde ${filtro}`).all({ personaId, desde: desde(db) });
   const gastos = db.prepare(`SELECT 'gasto' tipo, g.id, p.id personaId, p.nombre, e.fecha, g.concepto, g.monto, e.id eventoId, e.tipo evento
     FROM gastos g JOIN eventos e ON e.id = g.evento_id JOIN personas p ON p.id = g.persona_id
     WHERE ${EN_FINANZAS} AND p.es_socio = 1 AND g.estado = 'Aprobado' AND g.pagado_en IS NULL ${filtro}`).all({ hoy, personaId, desde: desde(db) });

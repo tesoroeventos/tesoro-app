@@ -1,5 +1,5 @@
 # Recorrida de "A devolver a socios". Necesita semilla.sh corriendo.
-import sys
+import sys, json, datetime, urllib.request
 from playwright.sync_api import sync_playwright
 B = 'http://localhost:3998'
 D = '/home/claude/verif/'
@@ -7,6 +7,15 @@ errores, ok = [], True
 def check(nombre, cond):
     global ok
     print(('OK   ' if cond else 'FALLA'), nombre); ok &= bool(cond)
+def api(ruta, cuerpo=None, token=None):
+    req = urllib.request.Request(B + '/api' + ruta, data=json.dumps(cuerpo).encode() if cuerpo is not None else None,
+        headers={'Content-Type': 'application/json', **({'Authorization': 'Bearer ' + token} if token else {})}, method='POST' if cuerpo is not None else 'GET')
+    with urllib.request.urlopen(req) as r: return json.loads(r.read() or 'null')
+TA = api('/ingreso/admin', {'usuario': 'matias', 'clave': 'clave-matias'})['token']
+personas = {x['nombre']: x['id'] for x in api('/personas', token=TA)}
+HACE_2 = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
+PERDIDA = api('/eventos', {'fecha': HACE_2, 'estado': 'Confirmado', 'tipo': 'Evento a pérdida', 'monto': 1000,
+    'personal': [{'persona_id': personas['Nico'], 'monto': 5000}]}, token=TA)['id']
 with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
@@ -31,6 +40,9 @@ with sync_playwright() as p:
     pg.click('button:text-is("Marcar devuelto")'); pg.click('dialog button:text-is("Marcar devuelto")')
     pg.wait_for_selector('h1:text-is("A devolver a socios")'); pg.wait_for_timeout(300)
     check('después de devolver no queda nada', 'No hay nada para devolver' in pg.inner_text('#app'))
+    pg.goto(B + f'/#/finanzas/evento/{PERDIDA}'); pg.wait_for_selector('.cuenta')
+    cuenta = pg.inner_text('.cuenta')
+    check('un evento a pérdida no habla del mes', 'No hay ganancia para repartir' in cuenta and 'mes' not in cuenta.split('No hay ganancia para repartir')[1][:30])
     b.close()
 print('errores de página:', errores)
 sys.exit(0 if ok and not errores else 1)

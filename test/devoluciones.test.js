@@ -77,3 +77,10 @@ test('solo socios', async () => {
   await request(app).get('/api/finanzas/devoluciones').set({ Authorization: `Bearer ${t}` }).expect(403);
   await request(app).post(`/api/finanzas/devoluciones/${ids.lucas}/devolver`).set({ Authorization: `Bearer ${t}` }).expect(403);
 });
+
+test('si el socio deja de serlo, lo que puso sigue a devolver', async () => {
+  const { adm, general, db, ids } = await preparar();
+  await general();
+  db.prepare('UPDATE personas SET es_socio = 0, activo = 0 WHERE id = ?').run(ids.lucas);
+  assert.deepEqual((await adm('get', '/api/finanzas/devoluciones')).body.map((x) => [x.nombre, x.total]), [['Lucas', 62400]]);
+});
