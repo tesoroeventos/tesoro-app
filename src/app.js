@@ -19,6 +19,8 @@ export function createApp({ db, archivosDir, whatsapp, appUrl, push = null, clav
   // La hoja de ruta puede traer la foto de fondo del plano: va con un límite más alto.
   app.use(/^\/api\/eventos\/\d+\/hoja$/, express.json({ limit: '3mb' }));
   app.use(/^\/api\/importar(\/previa)?$/, express.json({ limit: '3mb' }));
+  // La consulta del bot trae la charla previa (hasta 20 mensajes).
+  app.use(/^\/api\/consultas$/, express.json({ limit: '1mb' }));
   app.use(express.json());
   app.locals.db = db;
   app.locals.archivosDir = archivosDir;

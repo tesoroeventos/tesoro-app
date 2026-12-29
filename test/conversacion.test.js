@@ -73,3 +73,11 @@ test('el equipo no ve las consultas ni sus charlas', async () => {
   const t = await tokenEquipo(app);
   await request(app).get('/api/consultas').set({ Authorization: `Bearer ${t}` }).expect(403);
 });
+
+test('una consulta con una charla larga (más de 100 kb) igual entra', async () => {
+  const { bot, conversacion } = await preparar();
+  const largo = 'ñandú 🎉 '.repeat(800);
+  const historial = Array.from({ length: 20 }, (_, i) => ({ rol: i % 2 ? 'bot' : 'cliente', texto: largo }));
+  const { id } = (await bot('/api/consultas', { ...CONSULTA(), historial }).expect(201)).body;
+  assert.equal((await conversacion(id)).length, 20);
+});
