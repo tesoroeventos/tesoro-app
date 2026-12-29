@@ -266,7 +266,15 @@ function descargar(archivo) {
 }
 
 // Devuelve true si el archivo se compartió o se descargó; false si el celular pide otro toque.
+// El navegador de Samsung dice que puede compartir PDF, pero el menú nunca aparece: ahí se baja directo.
+const navegadorSamsung = () => /SamsungBrowser/i.test(navigator.userAgent);
+
 export async function compartirODescargar(archivo) {
+  if (navegadorSamsung()) {
+    descargar(archivo);
+    aviso('El PDF quedó en Descargas. Para mandarlo, en WhatsApp tocá el clip, Documento, y elegilo.', 9000);
+    return true;
+  }
   if (navigator.canShare?.({ files: [archivo] })) {
     try { await navigator.share({ files: [archivo], title: archivo.name.replace(/\.pdf$/, '') }); return true; } catch (e) {
       if (e.name === 'AbortError') return true;
