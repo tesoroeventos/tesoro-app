@@ -51,44 +51,84 @@ const deBase64 = (b64) => {
 const esIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 const instalada = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 
-export async function tarjetaAvisos() {
-  const estado = el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' });
-  const boton = el('button', { class: 'boton borde chico' });
+// La tarjeta se devuelve enseguida y se completa después: Ajustes nunca espera al service worker.
+export function tarjetaAvisos() {
+  const estado = el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'Revisando los avisos de este celular…');
+  const boton = el('button', { class: 'boton borde chico', hidden: true });
   const tarjeta = el('div', { class: 'tarjeta', style: 'margin-top: 12px' },
-    el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Avisos en este celular'), boton), estado);
+    el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Avisos en este celular'), boton), estado,
+    el('a', { href: '#/consultas', style: 'font-size: 14px' }, 'Ver las consultas de WhatsApp'));
   const soporta = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  let clave = null;
-  try { clave = (await api('/push/clave')).publica; } catch { /* sin conexión: se muestra como no disponible */ }
+  let clave;
+  const decir = (t) => { estado.textContent = t; };
+  // El registro del service worker, sin colgarse si no hay ninguno activo.
+  const registro = async () => {
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 4000))]);
+    return reg ?? (await navigator.serviceWorker.getRegistration()) ?? null;
+  };
+  const mismaClave = (sus) => {
+    const k = sus.options?.applicationServerKey;
+    if (!k) return true;
+    const a = new Uint8Array(k); const b = deBase64(clave);
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  };
   const pintar = async () => {
-    boton.hidden = false;
-    if (!clave) { boton.hidden = true; estado.textContent = 'Falta configurar los avisos en el servidor.'; return; }
+    boton.hidden = true;
+    try {
+      if (clave === undefined) clave = (await api('/push/clave')).publica;
+    } catch { decir('No se pudo revisar: sin conexión.'); clave = undefined; return; }
+    if (!clave) { decir('Falta configurar los avisos en el servidor.'); return; }
     if (!soporta) {
-      boton.hidden = true;
-      estado.textContent = esIphone() && !instalada() ? 'En iPhone, agregá la app a la pantalla de inicio (Compartir, Agregar a inicio) y abrila desde ahí.' : 'Este navegador no permite avisos.';
+      decir(esIphone() && !instalada() ? 'En iPhone o iPad, agregá la app a la pantalla de inicio (Compartir, Agregar a inicio) y abrila desde ahí.' : 'Este navegador no permite avisos. En iPhone hace falta iOS 16.4 o más nuevo.');
       return;
     }
-    if (Notification.permission === 'denied') { boton.hidden = true; estado.textContent = 'Los avisos están bloqueados para esta página. Se habilitan desde los ajustes del navegador.'; return; }
-    const sus = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-    boton.textContent = sus ? 'Dejar de recibir' : 'Recibir avisos';
-    estado.textContent = sus ? 'Activados: te avisa cuando un cliente pregunta por una fecha en WhatsApp.' : 'Te avisa cuando un cliente pregunta por una fecha en el WhatsApp del bot.';
+    if (Notification.permission === 'denied') { decir('Los avisos están bloqueados para esta página. Se habilitan desde los ajustes del navegador.'); return; }
+    try {
+      const reg = await registro();
+      if (!reg) { decir('La app todavía se está instalando en este celular. Volvé a entrar en un rato.'); return; }
+      let sus = await reg.pushManager.getSubscription();
+      // Si cambiaron las claves del servidor, la suscripción vieja no sirve: se rehace.
+      if (sus && !mismaClave(sus)) { await sus.unsubscribe(); sus = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deBase64(clave) }); }
+      if (sus) {
+        // El servidor es el que manda: se le vuelve a avisar cada vez (no duplica).
+        try { await api('/push/suscripciones', { metodo: 'POST', cuerpo: sus.toJSON() }); } catch { decir('No se pudo confirmar con el servidor. Probá de nuevo con conexión.'); boton.textContent = 'Dejar de recibir'; boton.hidden = false; return; }
+      }
+      boton.textContent = sus ? 'Dejar de recibir' : 'Recibir avisos';
+      boton.hidden = false;
+      decir(sus ? 'Activados: te avisa cuando un cliente pregunta por una fecha en WhatsApp.' : 'Te avisa cuando un cliente pregunta por una fecha en el WhatsApp del bot.');
+    } catch { decir('No se pudieron revisar los avisos en este celular.'); }
   };
   boton.onclick = async () => {
     boton.disabled = true;
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await registro();
+      if (!reg) return;
       const actual = await reg.pushManager.getSubscription();
       if (actual) {
         await api('/push/suscripciones', { metodo: 'DELETE', cuerpo: { endpoint: actual.endpoint } });
         await actual.unsubscribe();
         aviso('Ya no vas a recibir avisos en este celular');
       } else {
-        if ((await Notification.requestPermission()) !== 'granted') { await pintar(); return; }
+        if ((await Notification.requestPermission()) !== 'granted') return;
         const sus = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deBase64(clave) });
-        await api('/push/suscripciones', { metodo: 'POST', cuerpo: sus.toJSON() });
+        try { await api('/push/suscripciones', { metodo: 'POST', cuerpo: sus.toJSON() }); } catch (e) { await sus.unsubscribe(); throw e; }
         aviso('Listo: vas a recibir avisos en este celular');
       }
-    } catch (e) { fallo(e); } finally { boton.disabled = false; await pintar(); }
+    } catch (e) { fallo(e); } finally { boton.disabled = false; pintar(); }
   };
-  await pintar();
+  pintar();
   return tarjeta;
+}
+
+// Al salir, el celular deja de recibir avisos. Devuelve el endpoint para que el servidor lo borre (o null).
+export async function soltarAvisos() {
+  try {
+    if (!('serviceWorker' in navigator)) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sus = await reg?.pushManager?.getSubscription();
+    if (!sus) return null;
+    const endpoint = sus.endpoint;
+    await sus.unsubscribe();
+    return endpoint;
+  } catch { return null; }
 }

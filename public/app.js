@@ -7,7 +7,7 @@ import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendien
 import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
 import { vistaCargar } from './importar.js';
-import { vistaConsultas, accesoConsultas, tarjetaAvisos } from './consultas.js';
+import { vistaConsultas, accesoConsultas, tarjetaAvisos, soltarAvisos } from './consultas.js';
 import { vistaEditorHoja } from './hoja/editor.js';
 import './hoja/pestanas-plano-luces.js';
 import './hoja/pestana-lista.js';
@@ -160,7 +160,11 @@ function menuPrincipal() {
   const opciones = esSocio()
     ? [el('a', { href: '#/ajustes' }, 'Ajustes')]
     : [el('a', { href: '#/nombre' }, 'Cambiar mi nombre')];
-  opciones.push(el('button', { onclick: async () => { await api('/salir', { metodo: 'POST' }).catch(() => {}); sesion.cerrar(); ir('#/'); } }, 'Salir'));
+  opciones.push(el('button', { onclick: async () => {
+    const endpointPush = esSocio() ? await soltarAvisos() : null;
+    await api('/salir', { metodo: 'POST', cuerpo: { endpointPush } }).catch(() => {});
+    sesion.cerrar(); ir('#/');
+  } }, 'Salir'));
   lista.append(...opciones);
   const boton = el('button', { class: 'icono-boton', 'aria-label': 'Menú', 'aria-expanded': 'false', onclick: () => {
     lista.hidden = !lista.hidden; boton.setAttribute('aria-expanded', String(!lista.hidden));
@@ -429,7 +433,8 @@ function dialogoPersona(p, alGuardar) {
 }
 
 async function vistaAjustes() {
-  const [personas, fin, resumen, avisos] = await Promise.all([api('/personas'), api('/ajustes/finanzas'), api('/ajustes/resumen'), tarjetaAvisos()]);
+  const [personas, fin, resumen] = await Promise.all([api('/personas'), api('/ajustes/finanzas'), api('/ajustes/resumen')]);
+  const avisos = tarjetaAvisos();
   const botonResumen = el('button', { class: `boton chico ${resumen.encendido ? 'primario' : 'peligro'}`, 'aria-label': 'Resumen de WhatsApp', onclick: async () => {
     try {
       await api('/ajustes/resumen', { metodo: 'PUT', cuerpo: { encendido: !resumen.encendido } });

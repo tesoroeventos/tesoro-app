@@ -34,6 +34,8 @@ export function rutasIngreso() {
 
   r.post('/salir', requiereEquipo, (req, res) => {
     req.app.locals.db.prepare('DELETE FROM sesiones WHERE token = ?').run(req.token);
+    // El celular que sale deja de recibir avisos push.
+    if (typeof req.body?.endpointPush === 'string') req.app.locals.db.prepare('DELETE FROM suscripciones_push WHERE endpoint = ?').run(req.body.endpointPush);
     res.status(204).end();
   });
 

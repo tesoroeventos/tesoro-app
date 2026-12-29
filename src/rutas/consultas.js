@@ -42,10 +42,11 @@ export function rutasConsultas({ push, claveBot }) {
       VALUES (?, ?, ?, ?, ?, ?, ?)`).run(c.fecha, c.fechaTexto, c.numero, c.mensaje, c.disponibilidad, recibida, new Date().toISOString()).lastInsertRowid);
     res.status(201).json({ id });
     // El aviso sale después de responder: si falla, la consulta ya quedó guardada.
-    const cuando = c.fecha ? etiquetaDia(c.fecha).replace(/^./, (l) => l.toLowerCase()) : (c.fechaTexto ?? 'una fecha');
+    const titulo = c.fecha ? `Consulta por el ${etiquetaDia(c.fecha).replace(/^./, (l) => l.toLowerCase())}`
+      : c.fechaTexto ? `Consulta de WhatsApp: ${c.fechaTexto}` : 'Consulta de WhatsApp';
     const disp = c.disponibilidad ? `${c.disponibilidad[0].toUpperCase()}${c.disponibilidad.slice(1)}. ` : '';
     const recorte = c.mensaje.length > 120 ? `${c.mensaje.slice(0, 117)}…` : c.mensaje;
-    avisarSocios(db(req), push, { titulo: `Consulta por el ${cuando}`, cuerpo: `${disp}${recorte}`, url: '/#/consultas', tag: `consulta-${id}` })
+    avisarSocios(db(req), push, { titulo, cuerpo: `${disp}${recorte}`, url: '/#/consultas', tag: `consulta-${id}` })
       .catch((e) => console.warn('Aviso push de consulta:', e.message));
   });
 
@@ -68,9 +69,9 @@ export function rutasConsultas({ push, claveBot }) {
     if (typeof endpoint !== 'string' || !endpoint.startsWith('https://') || typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string') {
       return res.status(400).json({ error: 'La suscripción llegó mal armada' });
     }
-    db(req).prepare(`INSERT INTO suscripciones_push (endpoint, p256dh, auth, usuario, creado) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, usuario = excluded.usuario`)
-      .run(endpoint, keys.p256dh, keys.auth, req.sesion.usuario ?? null, new Date().toISOString());
+    db(req).prepare(`INSERT INTO suscripciones_push (endpoint, p256dh, auth, admin_id, creado) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, admin_id = excluded.admin_id`)
+      .run(endpoint, keys.p256dh, keys.auth, req.sesion.adminId, new Date().toISOString());
     res.status(204).end();
   });
 

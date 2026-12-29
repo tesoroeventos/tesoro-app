@@ -80,7 +80,7 @@ const MIGRACIONES = [
       id INTEGER PRIMARY KEY, fecha TEXT, fecha_texto TEXT, numero TEXT NOT NULL, mensaje TEXT NOT NULL DEFAULT '',
       disponibilidad TEXT NOT NULL DEFAULT '', recibida TEXT NOT NULL, atendida_en TEXT, creado TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS suscripciones_push (
-      id INTEGER PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, usuario TEXT, creado TEXT NOT NULL);`);
+      id INTEGER PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, admin_id INTEGER, creado TEXT NOT NULL);`);
   },
 ];
 

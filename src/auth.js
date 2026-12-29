@@ -51,6 +51,8 @@ export async function crearAdmin(db, usuario, nombre, clave) {
       .run(usuario, nombre, hash);
     // Cambiar la clave cierra las sesiones abiertas de ese socio (celular perdido, etc.).
     db.prepare('DELETE FROM sesiones WHERE admin_id = (SELECT id FROM admins WHERE usuario = ?)').run(usuario);
+    // Y deja de mandarle avisos push a sus celulares.
+    db.prepare('DELETE FROM suscripciones_push WHERE admin_id = (SELECT id FROM admins WHERE usuario = ?)').run(usuario);
   })();
 }
 

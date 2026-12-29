@@ -24,8 +24,10 @@ if (process.env.ULTRAMSG_INSTANCE && process.env.ULTRAMSG_TOKEN) {
 }
 
 const push = crearPush({ publica: process.env.VAPID_PUBLICA, privada: process.env.VAPID_PRIVADA, asunto: process.env.VAPID_ASUNTO || process.env.APP_URL });
-if (!push) console.warn('Faltan VAPID_PUBLICA o VAPID_PRIVADA: no se van a mandar avisos push.');
-if (!process.env.CLAVE_BOT) console.warn('Falta CLAVE_BOT: el bot de WhatsApp no va a poder cargar consultas.');
-const app = createApp({ db, archivosDir: ARCHIVOS_DIR, whatsapp, appUrl: process.env.APP_URL || null, push, claveBot: process.env.CLAVE_BOT || null });
+if (!process.env.VAPID_PUBLICA || !process.env.VAPID_PRIVADA) console.warn('Faltan VAPID_PUBLICA o VAPID_PRIVADA: no se van a mandar avisos push.');
+const claveBot = process.env.CLAVE_BOT?.trim() || null;
+if (!claveBot) console.warn('Falta CLAVE_BOT: el bot de WhatsApp no va a poder cargar consultas.');
+else if (claveBot.length < 24) console.warn('CLAVE_BOT es corta: conviene una de 24 caracteres o más.');
+const app = createApp({ db, archivosDir: ARCHIVOS_DIR, whatsapp, appUrl: process.env.APP_URL || null, push, claveBot });
 programarTareas({ db, whatsapp, backupDir: BACKUP_DIR });
 app.listen(PORT, '0.0.0.0', () => console.log(`Tesoro escuchando en el puerto ${PORT}, base en ${DB_PATH}`));
