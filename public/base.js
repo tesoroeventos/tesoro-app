@@ -27,7 +27,7 @@ export function el(tag, attrs = {}, ...hijos) {
     else if (k === 'html') n.innerHTML = v; // solo para íconos propios
     else n.setAttribute(k, v === true ? '' : v);
   }
-  for (const h of hijos.flat()) if (h != null && h !== false) n.append(h instanceof Node ? h : String(h));
+  for (const h of hijos.flat(Infinity)) if (h != null && h !== false) n.append(h instanceof Node ? h : String(h));
   return n;
 }
 
