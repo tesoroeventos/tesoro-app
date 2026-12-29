@@ -482,4 +482,11 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .consulta-mensaje { margin: 0; font-size: 16px; line-height: 1.4; color: var(--tiza-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .consulta-pie { gap: 8px; flex-wrap: wrap; }
 .consulta .sub { font-size: 13px; color: var(--niebla); }
+.conversacion summary { cursor: pointer; font-size: 15px; color: var(--lima); padding: 4px 0; }
+.conversacion[open] summary { margin-bottom: 6px; }
+.charla { max-width: 88%; padding: 8px 10px; border-radius: 10px; margin-top: 6px; background: rgba(255, 255, 255, .06); }
+.charla-bot { margin-left: auto; background: rgba(255, 255, 255, .02); border: 1px solid rgba(255, 255, 255, .1); }
+.charla p { margin: 2px 0 0; font-size: 15px; line-height: 1.4; color: var(--tiza-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.charla-quien { font-size: 12px; font-weight: 600; color: var(--niebla); display: flex; gap: 8px; }
+.charla-hora { font-weight: 400; }
 .marca-disp { font-size: 13px; font-weight: 600; color: var(--sobre-lima); background: var(--lima); border-radius: 999px; padding: 1px 9px; }

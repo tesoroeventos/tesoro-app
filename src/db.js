@@ -82,6 +82,13 @@ const MIGRACIONES = [
     CREATE TABLE IF NOT EXISTS suscripciones_push (
       id INTEGER PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, admin_id INTEGER, creado TEXT NOT NULL);`);
   },
+  // 9: la charla de WhatsApp de cada consulta (cliente y bot).
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS consultas_mensajes (
+      id INTEGER PRIMARY KEY, consulta_id INTEGER NOT NULL REFERENCES consultas_whatsapp(id) ON DELETE CASCADE,
+      rol TEXT NOT NULL, texto TEXT NOT NULL, hora TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS consultas_mensajes_consulta ON consultas_mensajes(consulta_id, hora, id);`);
+  },
 ];
 
 function migrar(db) {

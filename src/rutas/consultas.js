@@ -21,8 +21,18 @@ function leerFecha(v) {
   return esFechaValida(iso) ? iso : null;
 }
 
-const armar = (c) => ({ id: c.id, fecha: c.fecha, fechaTexto: c.fecha_texto, numero: c.numero, mensaje: c.mensaje, disponibilidad: c.disponibilidad,
-  recibida: c.recibida, atendida: c.atendida_en != null, atendidaEn: c.atendida_en });
+const armar = (c, conversacion) => ({ id: c.id, fecha: c.fecha, fechaTexto: c.fecha_texto, numero: c.numero, mensaje: c.mensaje, disponibilidad: c.disponibilidad,
+  recibida: c.recibida, atendida: c.atendida_en != null, atendidaEn: c.atendida_en, conversacion });
+
+const ROLES = ['cliente', 'bot'];
+const VENTANA_MS = 48 * 3600e3; // la charla se sigue sumando hasta 48 h después de la consulta
+const digitos = (v) => String(v ?? '').replace(/\D/g, '');
+const horaValida = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : new Date().toISOString());
+const leerMensaje = (m) => {
+  if (!m || typeof m !== 'object' || !ROLES.includes(m.rol)) return null;
+  const t = texto(m.texto, 2000);
+  return t ? { rol: m.rol, texto: t, hora: horaValida(m.hora) } : null;
+};
 
 export function rutasConsultas({ push, claveBot }) {
   const r = Router();
@@ -53,6 +63,9 @@ export function rutasConsultas({ push, claveBot }) {
     const c = { fecha, fechaTexto, numero, mensaje: texto(b.mensaje, 2000), disponibilidad: texto(b.disponibilidad, 60) };
     const id = Number(db(req).prepare(`INSERT INTO consultas_whatsapp (fecha, fecha_texto, numero, mensaje, disponibilidad, recibida, creado)
       VALUES (?, ?, ?, ?, ?, ?, ?)`).run(c.fecha, c.fechaTexto, c.numero, c.mensaje, c.disponibilidad, recibida, new Date().toISOString()).lastInsertRowid);
+    const previos = (Array.isArray(b.historial) ? b.historial.slice(-20) : []).map(leerMensaje).filter(Boolean);
+    const insertar = db(req).prepare('INSERT INTO consultas_mensajes (consulta_id, rol, texto, hora) VALUES (?, ?, ?, ?)');
+    for (const m of previos) insertar.run(id, m.rol, m.texto, m.hora);
     res.status(201).json({ id });
     // El aviso sale después de responder: si falla, la consulta ya quedó guardada.
     const titulo = c.fecha ? `Consulta por el ${etiquetaDia(c.fecha).replace(/^./, (l) => l.toLowerCase())}`
@@ -63,10 +76,24 @@ export function rutasConsultas({ push, claveBot }) {
       .catch((e) => console.warn('Aviso push de consulta:', e.message));
   });
 
+  // Lo que se sigue hablando con ese número: va a todas sus consultas de las últimas 48 h.
+  r.post('/consultas/mensajes', soloBot, (req, res) => {
+    const m = leerMensaje(req.body);
+    const numero = digitos(req.body?.numero);
+    if (!m || !numero) return res.status(400).json({ error: 'El mensaje llegó mal armado' });
+    const desde = new Date(Date.now() - VENTANA_MS).toISOString();
+    const ids = db(req).prepare('SELECT id, numero FROM consultas_whatsapp WHERE recibida >= ?').all(desde)
+      .filter((c) => digitos(c.numero) === numero).map((c) => c.id);
+    const insertar = db(req).prepare('INSERT INTO consultas_mensajes (consulta_id, rol, texto, hora) VALUES (?, ?, ?, ?)');
+    for (const id of ids) insertar.run(id, m.rol, m.texto, m.hora);
+    res.json({ guardado: ids.length > 0 });
+  });
+
   r.get('/consultas', requiereAdmin, (req, res) => {
     const pendientes = db(req).prepare('SELECT * FROM consultas_whatsapp WHERE atendida_en IS NULL ORDER BY recibida DESC, id DESC').all();
     const atendidas = db(req).prepare('SELECT * FROM consultas_whatsapp WHERE atendida_en IS NOT NULL ORDER BY atendida_en DESC, id DESC LIMIT 30').all();
-    res.json([...pendientes, ...atendidas].map(armar));
+    const mensajes = db(req).prepare('SELECT rol, texto, hora FROM consultas_mensajes WHERE consulta_id = ? ORDER BY hora, id');
+    res.json([...pendientes, ...atendidas].map((c) => armar(c, mensajes.all(c.id))));
   });
 
   r.post('/consultas/:id/atendida', requiereAdmin, (req, res) => {

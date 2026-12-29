@@ -15,6 +15,11 @@ export async function vistaConsultas() {
       el('strong', { style: 'font-size: 18px' }, c.fecha ? etiquetaDia(c.fecha) : (c.fechaTexto ?? 'Sin fecha')),
       c.disponibilidad ? el('span', { class: 'marca-disp' }, c.disponibilidad) : null),
     c.mensaje ? el('p', { class: 'consulta-mensaje' }, c.mensaje) : null,
+    c.conversacion?.length ? el('details', { class: 'conversacion' },
+      el('summary', {}, `Ver conversación (${c.conversacion.length === 1 ? '1 mensaje' : `${c.conversacion.length} mensajes`})`),
+      c.conversacion.map((m) => el('div', { class: `charla charla-${m.rol}` },
+        el('span', { class: 'charla-quien' }, m.rol === 'bot' ? 'Bot' : 'Cliente', el('span', { class: 'charla-hora' }, hora(m.hora))),
+        el('p', {}, m.texto)))) : null,
     el('div', { class: 'fila consulta-pie' },
       el('a', { class: 'boton borde chico', href: linkWhatsApp(c.numero), target: '_blank', rel: 'noopener' }, `Escribir a ${c.numero}`),
       c.atendida

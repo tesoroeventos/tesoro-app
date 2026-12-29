@@ -8,8 +8,12 @@ def check(nombre, cond):
     global ok
     print(('OK   ' if cond else 'FALLA'), nombre); ok &= bool(cond)
 req = urllib.request.Request(B + '/api/consultas', method='POST', headers={'Content-Type': 'application/json', 'X-Clave-Bot': 'clave-bot-prueba'},
-    data=json.dumps({'fecha': '2027-02-13', 'numero': '+54 9 3489 123456', 'mensaje': 'Hola, ¿tienen libre el sábado 13 para un cumple de 15?', 'disponibilidad': 'disponible', 'timestamp': '2026-12-29T11:00:00Z'}).encode())
+    data=json.dumps({'fecha': '2027-02-13', 'numero': '+54 9 3489 123456', 'mensaje': 'Hola, ¿tienen libre el sábado 13 para un cumple de 15?', 'disponibilidad': 'disponible',
+      'historial': [{'rol': 'cliente', 'texto': 'Hola, ¿tienen libre el sábado 13 para un cumple de 15?'}]}).encode())
 urllib.request.urlopen(req)
+for rol, txt in [('bot', 'El sábado 13 está disponible. ¿Dónde sería?'), ('cliente', 'En Campana, somos 150')]:
+    urllib.request.urlopen(urllib.request.Request(B + '/api/consultas/mensajes', method='POST', headers={'Content-Type': 'application/json', 'X-Clave-Bot': 'clave-bot-prueba'},
+        data=json.dumps({'numero': '+5493489123456', 'rol': rol, 'texto': txt}).encode()))
 with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2)
@@ -21,6 +25,10 @@ with sync_playwright() as p:
     t = pg.inner_text('.consulta')
     check('muestra fecha, disponibilidad y mensaje', 'Sábado 13/02' in t and 'disponible' in t and 'cumple de 15' in t)
     check('el número abre WhatsApp', pg.get_attribute('.consulta a', 'href') == 'https://wa.me/5493489123456')
+    check('la charla arranca cerrada', not pg.is_visible('text=En Campana, somos 150'))
+    pg.click('summary:has-text("Ver conversación (3 mensajes)")')
+    t = pg.inner_text('.conversacion')
+    check('la charla muestra quién dijo qué, en orden', t.index('Cliente') < t.index('Bot') < t.index('En Campana, somos 150'))
     pg.screenshot(path=D + 'cq1-consultas.png', full_page=True)
     pg.click('button:text-is("Atendida")'); pg.wait_for_selector('text=No hay consultas sin atender')
     check('atendida pasa abajo', 'Ya atendidas' in pg.inner_text('#app') and pg.locator('.consulta.atendida').count() == 1)
