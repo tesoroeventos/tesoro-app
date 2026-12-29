@@ -28,9 +28,22 @@ export function rutasConsultas({ push, claveBot }) {
   const r = Router();
   const db = (req) => req.app.locals.db;
 
-  r.post('/consultas', (req, res) => {
+  // Solo el bot, con su clave.
+  const soloBot = (req, res, next) => {
     if (!claveBot) return res.status(503).json({ error: 'Falta configurar CLAVE_BOT en el servidor' });
     if (!claveCorrecta(req.get('X-Clave-Bot'), claveBot)) return res.status(401).json({ error: 'Falta la clave del bot o no es la correcta' });
+    next();
+  };
+
+  // Cuántos eventos hay en una fecha (sin los cancelados). El bot no ve nada más que el número.
+  r.get('/disponibilidad', soloBot, (req, res) => {
+    const fecha = leerFecha(req.query.fecha);
+    if (!fecha) return res.status(400).json({ error: 'La fecha no es válida' });
+    const { n } = db(req).prepare("SELECT count(*) n FROM eventos WHERE fecha = ? AND estado != 'Cancelado'").get(fecha);
+    res.json({ fecha, eventos: n });
+  });
+
+  r.post('/consultas', soloBot, (req, res) => {
     const b = req.body ?? {};
     const numero = texto(b.numero, 40);
     if (!numero) return res.status(400).json({ error: 'Falta el número del cliente' });
