@@ -474,3 +474,12 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 /* Reparto y devoluciones */
 .resumen-ganancia.en-perdida { color: var(--cancelado); }
 .sin-reparto { margin: 6px 0 0; font-size: 15px; color: var(--niebla); }
+
+/* Consultas del bot de WhatsApp */
+.aviso-consultas { border-color: var(--lima); margin-bottom: 8px; }
+.consulta { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.consulta.atendida { opacity: .65; }
+.consulta-mensaje { margin: 0; font-size: 16px; line-height: 1.4; color: var(--tiza-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.consulta-pie { gap: 8px; flex-wrap: wrap; }
+.consulta .sub { font-size: 13px; color: var(--niebla); }
+.marca-disp { font-size: 13px; font-weight: 600; color: var(--sobre-lima); background: var(--lima); border-radius: 999px; padding: 1px 9px; }

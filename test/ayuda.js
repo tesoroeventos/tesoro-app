@@ -12,7 +12,7 @@ export function appDePrueba(opciones = {}) {
   const db = abrirDb(':memory:');
   const archivosDir = mkdtempSync(join(tmpdir(), 'tesoro-'));
   const whatsapp = 'whatsapp' in opciones ? opciones.whatsapp : whatsappFalso();
-  const app = createApp({ db, archivosDir, whatsapp, appUrl: opciones.appUrl });
+  const app = createApp({ db, archivosDir, whatsapp, appUrl: opciones.appUrl, push: opciones.push ?? null, claveBot: 'claveBot' in opciones ? opciones.claveBot : null });
   return { app, db, archivosDir, whatsapp };
 }
 

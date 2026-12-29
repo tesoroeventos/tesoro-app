@@ -7,6 +7,7 @@ import { vistaFinanzas, vistaEventoFinanzas, vistaParaCargar, vistaGastosPendien
 import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
 import { vistaCargar } from './importar.js';
+import { vistaConsultas, accesoConsultas, tarjetaAvisos } from './consultas.js';
 import { vistaEditorHoja } from './hoja/editor.js';
 import './hoja/pestanas-plano-luces.js';
 import './hoja/pestana-lista.js';
@@ -172,6 +173,7 @@ async function vistaAgenda(actualId = null) {
   const saludo = sesion.nombre ? `Hola, ${sesion.nombre}` : 'Agenda';
   const partes = [el('div', { class: 'barra' }, el('h1', { style: 'font-size: 32px' }, saludo), menuPrincipal())];
   if (sinConexion) partes.push(el('p', { class: 'offline' }, 'Sin conexión, mostrando lo último guardado.'));
+  if (esSocio()) { const acc = await accesoConsultas(); if (acc) partes.push(acc); }
 
   const mios = eventos.filter(esMio);
   const resto = eventos.filter((ev) => !esMio(ev));
@@ -427,7 +429,7 @@ function dialogoPersona(p, alGuardar) {
 }
 
 async function vistaAjustes() {
-  const [personas, fin, resumen] = await Promise.all([api('/personas'), api('/ajustes/finanzas'), api('/ajustes/resumen')]);
+  const [personas, fin, resumen, avisos] = await Promise.all([api('/personas'), api('/ajustes/finanzas'), api('/ajustes/resumen'), tarjetaAvisos()]);
   const botonResumen = el('button', { class: `boton chico ${resumen.encendido ? 'primario' : 'peligro'}`, 'aria-label': 'Resumen de WhatsApp', onclick: async () => {
     try {
       await api('/ajustes/resumen', { metodo: 'PUT', cuerpo: { encendido: !resumen.encendido } });
@@ -446,6 +448,7 @@ async function vistaAjustes() {
       el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'PIN del equipo'),
         el('button', { class: 'boton borde chico', onclick: dialogoPin }, 'Cambiar PIN')),
       el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'Cuando lo cambian, todo el equipo tiene que poner el PIN nuevo.')),
+    avisos,
     el('div', { class: 'tarjeta', style: 'margin-top: 12px' },
       el('div', { class: 'fila' }, el('span', { style: 'font-size: 17px; font-weight: 600' }, 'Resumen de WhatsApp'), botonResumen),
       el('p', { style: 'margin: 0; font-size: 14px; line-height: 1.4; color: var(--niebla)' }, 'El de los lunes y miércoles a las 8 con los eventos de la semana. Los avisos de novedades salen igual.')),
@@ -497,6 +500,7 @@ async function mostrar() {
     else if (hash === '#/ajustes' && esSocio()) vista = await vistaAjustes();
     else if (hash === '#/ajustes/catalogos' && esSocio()) vista = await vistaCatalogos();
     else if (hash === '#/ajustes/cargar' && esSocio()) vista = await vistaCargar();
+    else if (hash === '#/consultas' && esSocio()) vista = await vistaConsultas();
     else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja\/editar$/)) && esSocio()) vista = await vistaEditorHoja(Number(m[1]));
     else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja$/))) vista = await vistaHoja(Number(m[1]));
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);

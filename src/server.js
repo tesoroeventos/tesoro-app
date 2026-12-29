@@ -4,6 +4,7 @@ import { abrirDb } from './db.js';
 import { createApp } from './app.js';
 import { crearClienteWhatsApp } from './whatsapp.js';
 import { programarTareas } from './tareas.js';
+import { crearPush } from './push.js';
 import { cargarSociosDesdeEntorno } from './socios-iniciales.js';
 
 const DB_PATH = process.env.DB_PATH || './data/tesoro.db';
@@ -22,6 +23,9 @@ if (process.env.ULTRAMSG_INSTANCE && process.env.ULTRAMSG_TOKEN) {
   console.warn('Faltan ULTRAMSG_INSTANCE o ULTRAMSG_TOKEN: no se van a mandar avisos de WhatsApp.');
 }
 
-const app = createApp({ db, archivosDir: ARCHIVOS_DIR, whatsapp, appUrl: process.env.APP_URL || null });
+const push = crearPush({ publica: process.env.VAPID_PUBLICA, privada: process.env.VAPID_PRIVADA, asunto: process.env.VAPID_ASUNTO || process.env.APP_URL });
+if (!push) console.warn('Faltan VAPID_PUBLICA o VAPID_PRIVADA: no se van a mandar avisos push.');
+if (!process.env.CLAVE_BOT) console.warn('Falta CLAVE_BOT: el bot de WhatsApp no va a poder cargar consultas.');
+const app = createApp({ db, archivosDir: ARCHIVOS_DIR, whatsapp, appUrl: process.env.APP_URL || null, push, claveBot: process.env.CLAVE_BOT || null });
 programarTareas({ db, whatsapp, backupDir: BACKUP_DIR });
 app.listen(PORT, '0.0.0.0', () => console.log(`Tesoro escuchando en el puerto ${PORT}, base en ${DB_PATH}`));

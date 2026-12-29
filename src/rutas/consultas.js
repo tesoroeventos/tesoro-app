@@ -1,0 +1,82 @@
+// Consultas que manda el bot de WhatsApp (con su clave) y suscripciones push de los socios.
+import { Router } from 'express';
+import { timingSafeEqual } from 'node:crypto';
+import { requiereAdmin } from '../auth.js';
+import { esFechaValida, etiquetaDia } from '../fechas.js';
+import { avisarSocios } from '../push.js';
+
+const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+function claveCorrecta(recibida, esperada) {
+  const a = Buffer.from(String(recibida ?? ''));
+  const b = Buffer.from(esperada);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Acepta yyyy-mm-dd o dd/mm/yyyy. Devuelve null si no es una fecha.
+function leerFecha(v) {
+  const s = texto(v, 40);
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const iso = dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : s;
+  return esFechaValida(iso) ? iso : null;
+}
+
+const armar = (c) => ({ id: c.id, fecha: c.fecha, fechaTexto: c.fecha_texto, numero: c.numero, mensaje: c.mensaje, disponibilidad: c.disponibilidad,
+  recibida: c.recibida, atendida: c.atendida_en != null, atendidaEn: c.atendida_en });
+
+export function rutasConsultas({ push, claveBot }) {
+  const r = Router();
+  const db = (req) => req.app.locals.db;
+
+  r.post('/consultas', (req, res) => {
+    if (!claveBot) return res.status(503).json({ error: 'Falta configurar CLAVE_BOT en el servidor' });
+    if (!claveCorrecta(req.get('X-Clave-Bot'), claveBot)) return res.status(401).json({ error: 'Falta la clave del bot o no es la correcta' });
+    const b = req.body ?? {};
+    const numero = texto(b.numero, 40);
+    if (!numero) return res.status(400).json({ error: 'Falta el número del cliente' });
+    const fecha = leerFecha(b.fecha);
+    const fechaTexto = fecha ? null : texto(b.fecha, 120) || null;
+    const recibida = typeof b.timestamp === 'string' && !Number.isNaN(Date.parse(b.timestamp)) ? new Date(b.timestamp).toISOString() : new Date().toISOString();
+    const c = { fecha, fechaTexto, numero, mensaje: texto(b.mensaje, 2000), disponibilidad: texto(b.disponibilidad, 60) };
+    const id = Number(db(req).prepare(`INSERT INTO consultas_whatsapp (fecha, fecha_texto, numero, mensaje, disponibilidad, recibida, creado)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(c.fecha, c.fechaTexto, c.numero, c.mensaje, c.disponibilidad, recibida, new Date().toISOString()).lastInsertRowid);
+    res.status(201).json({ id });
+    // El aviso sale después de responder: si falla, la consulta ya quedó guardada.
+    const cuando = c.fecha ? etiquetaDia(c.fecha).replace(/^./, (l) => l.toLowerCase()) : (c.fechaTexto ?? 'una fecha');
+    const disp = c.disponibilidad ? `${c.disponibilidad[0].toUpperCase()}${c.disponibilidad.slice(1)}. ` : '';
+    const recorte = c.mensaje.length > 120 ? `${c.mensaje.slice(0, 117)}…` : c.mensaje;
+    avisarSocios(db(req), push, { titulo: `Consulta por el ${cuando}`, cuerpo: `${disp}${recorte}`, url: '/#/consultas', tag: `consulta-${id}` })
+      .catch((e) => console.warn('Aviso push de consulta:', e.message));
+  });
+
+  r.get('/consultas', requiereAdmin, (req, res) => {
+    const pendientes = db(req).prepare('SELECT * FROM consultas_whatsapp WHERE atendida_en IS NULL ORDER BY recibida DESC, id DESC').all();
+    const atendidas = db(req).prepare('SELECT * FROM consultas_whatsapp WHERE atendida_en IS NOT NULL ORDER BY atendida_en DESC, id DESC LIMIT 30').all();
+    res.json([...pendientes, ...atendidas].map(armar));
+  });
+
+  r.post('/consultas/:id/atendida', requiereAdmin, (req, res) => {
+    const r2 = db(req).prepare('UPDATE consultas_whatsapp SET atendida_en = coalesce(atendida_en, ?) WHERE id = ?').run(new Date().toISOString(), Number(req.params.id));
+    if (!r2.changes) return res.status(404).json({ error: 'Esa consulta no existe' });
+    res.status(204).end();
+  });
+
+  r.get('/push/clave', requiereAdmin, (req, res) => res.json({ publica: push?.clavePublica ?? null }));
+
+  r.post('/push/suscripciones', requiereAdmin, (req, res) => {
+    const { endpoint, keys } = req.body ?? {};
+    if (typeof endpoint !== 'string' || !endpoint.startsWith('https://') || typeof keys?.p256dh !== 'string' || typeof keys?.auth !== 'string') {
+      return res.status(400).json({ error: 'La suscripción llegó mal armada' });
+    }
+    db(req).prepare(`INSERT INTO suscripciones_push (endpoint, p256dh, auth, usuario, creado) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, usuario = excluded.usuario`)
+      .run(endpoint, keys.p256dh, keys.auth, req.sesion.usuario ?? null, new Date().toISOString());
+    res.status(204).end();
+  });
+
+  r.delete('/push/suscripciones', requiereAdmin, (req, res) => {
+    db(req).prepare('DELETE FROM suscripciones_push WHERE endpoint = ?').run(String(req.body?.endpoint ?? ''));
+    res.status(204).end();
+  });
+  return r;
+}

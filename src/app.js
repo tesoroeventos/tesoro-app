@@ -11,8 +11,9 @@ import { rutasFinanzas } from './rutas/finanzas.js';
 import { rutasGastos } from './rutas/gastos.js';
 import { rutasHojas } from './rutas/hojas.js';
 import { rutasImportar } from './rutas/importar.js';
+import { rutasConsultas } from './rutas/consultas.js';
 
-export function createApp({ db, archivosDir, whatsapp, appUrl }) {
+export function createApp({ db, archivosDir, whatsapp, appUrl, push = null, claveBot = null }) {
   const app = express();
   app.set('trust proxy', 1); // Railway pone un proxy adelante: req.ip es la IP real
   // La hoja de ruta puede traer la foto de fondo del plano: va con un límite más alto.
@@ -33,6 +34,7 @@ export function createApp({ db, archivosDir, whatsapp, appUrl }) {
   app.use('/api', rutasGastos());
   app.use('/api', rutasHojas());
   app.use('/api', rutasImportar());
+  app.use('/api', rutasConsultas({ push, claveBot }));
   app.use('/api', rutasNovedades({
     alAsignar: (a, id, ids) => avisarAsignados(a.locals.db, a.locals.whatsapp, id, ids, { appUrl }),
   }));

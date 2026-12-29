@@ -74,6 +74,14 @@ const MIGRACIONES = [
     const cols = db.prepare('PRAGMA table_info(gastos_generales)').all().map((c) => c.name);
     if (!cols.includes('devuelto_en')) db.exec('ALTER TABLE gastos_generales ADD COLUMN devuelto_en TEXT');
   },
+  // 8: consultas que manda el bot de WhatsApp y suscripciones push de los socios.
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS consultas_whatsapp (
+      id INTEGER PRIMARY KEY, fecha TEXT, fecha_texto TEXT, numero TEXT NOT NULL, mensaje TEXT NOT NULL DEFAULT '',
+      disponibilidad TEXT NOT NULL DEFAULT '', recibida TEXT NOT NULL, atendida_en TEXT, creado TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS suscripciones_push (
+      id INTEGER PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, usuario TEXT, creado TEXT NOT NULL);`);
+  },
 ];
 
 function migrar(db) {
