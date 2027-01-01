@@ -8,6 +8,7 @@ import { seccionMisGastos } from './gastos.js';
 import { vistaCatalogos } from './catalogos.js';
 import { vistaCargar } from './importar.js';
 import { vistaConsultas, accesoConsultas, tarjetaAvisos, soltarAvisos } from './consultas.js';
+import { vistaMetas, vistaMeta } from './metas.js';
 import { vistaEditorHoja } from './hoja/editor.js';
 import './hoja/pestanas-plano-luces.js';
 import './hoja/pestana-lista.js';
@@ -158,7 +159,7 @@ function bloquePorDia(eventos, mio, actualId) {
 function menuPrincipal() {
   const lista = el('div', { class: 'menu-lista', hidden: true });
   const opciones = esSocio()
-    ? [el('a', { href: '#/ajustes' }, 'Ajustes')]
+    ? [el('a', { href: '#/metas' }, 'Metas'), el('a', { href: '#/ajustes' }, 'Ajustes')]
     : [el('a', { href: '#/nombre' }, 'Cambiar mi nombre')];
   opciones.push(el('button', { onclick: async () => {
     const endpointPush = esSocio() ? await soltarAvisos() : null;
@@ -506,6 +507,8 @@ async function mostrar() {
     else if (hash === '#/ajustes/catalogos' && esSocio()) vista = await vistaCatalogos();
     else if (hash === '#/ajustes/cargar' && esSocio()) vista = await vistaCargar();
     else if (hash === '#/consultas' && esSocio()) vista = await vistaConsultas();
+    else if ((m = hash.match(/^#\/metas(?:\/(\d{4}))?$/)) && esSocio()) vista = await vistaMetas(m[1] ? Number(m[1]) : null);
+    else if ((m = hash.match(/^#\/meta\/(\d+)$/)) && esSocio()) vista = await vistaMeta(Number(m[1]));
     else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja\/editar$/)) && esSocio()) vista = await vistaEditorHoja(Number(m[1]));
     else if ((m = hash.match(/^#\/evento\/(\d+)\/hoja$/))) vista = await vistaHoja(Number(m[1]));
     else if (hash === '#/evento/nuevo' && esSocio()) vista = await vistaFormulario(null);

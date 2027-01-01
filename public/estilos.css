@@ -490,3 +490,27 @@ dialog .botones { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .charla-quien { font-size: 12px; font-weight: 600; color: var(--niebla); display: flex; gap: 8px; }
 .charla-hora { font-weight: 400; }
 .marca-disp { font-size: 13px; font-weight: 600; color: var(--sobre-lima); background: var(--lima); border-radius: 999px; padding: 1px 9px; }
+
+/* ---------- metas ---------- */
+.metas-anio { min-height: 40px; padding: 0 10px; border: 1px solid var(--linea); border-radius: 10px; background: var(--tablero); color: var(--tiza); font-size: 16px; }
+.avance-barra { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.avance-barra span { display: block; height: 100%; background: var(--lima); border-radius: inherit; }
+.meta-lista { display: flex; flex-direction: column; gap: 8px; }
+.meta-fila { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--tablero); color: var(--tiza); text-decoration: none; }
+.meta-fila.vencida { box-shadow: inset 4px 0 0 var(--cancelado); }
+.meta-fila.vencida .sub { color: #F7B4AE; }
+.meta-fila.concluida { opacity: .7; }
+.meta-fila-titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 17px; }
+.meta-fila-titulo > span:first-child { overflow-wrap: anywhere; }
+.meta-porcentaje { font-weight: 600; color: var(--lima); flex-shrink: 0; }
+.meta-fila.concluida .meta-porcentaje { color: var(--niebla); font-weight: 400; font-size: 14px; }
+.avance-numero { font-family: var(--titulo); font-size: 40px; font-weight: 600; color: var(--lima); line-height: 1; }
+.meta-datos { margin-top: 12px; }
+.fila-lectura.vencida > :last-child { color: #F7B4AE; }
+.paso { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--tablero); font-size: 16px; cursor: pointer; }
+.paso input { width: 22px; height: 22px; accent-color: var(--lima); flex-shrink: 0; }
+.paso.hecho span { color: var(--niebla); text-decoration: line-through; }
+.meta-nota { padding: 10px 0; border-bottom: 1px solid var(--linea-suave); }
+.meta-nota p { margin: 2px 0 0; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.meta-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 12px; }
+input[type=range][name=avance] { min-height: 32px; padding: 0; border: none; background: none; accent-color: var(--lima); }
