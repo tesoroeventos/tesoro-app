@@ -37,7 +37,7 @@ export async function vistaMetas(anioPedido) {
       el('div', { class: 'meta-fila-titulo' }, el('strong', {}, `${anio}: ${resumen.avance}%`),
         el('span', { class: 'sub' }, `${resumen.concluidas} de ${resumen.total} concluidas`)),
       barra(resumen.avance)),
-    el('button', { class: 'boton primario ancho', style: 'margin-top: 12px', onclick: () => formulario(null, datos) }, 'Nueva meta'),
+    el('button', { class: 'boton primario ancho', style: 'margin-top: 12px', onclick: () => formulario(null, datos) }, anio > datos.anioActual ? `Nueva meta para ${anio}` : 'Nueva meta'),
     metas.length ? null : el('p', { class: 'vacio' }, `Todavía no hay metas para ${anio}. Anotá la primera con "Nueva meta".`),
     grupo('Empresa', abiertas.filter((m) => m.categoria === 'Empresa')),
     grupo('Personal', abiertas.filter((m) => m.categoria === 'Personal')),
@@ -48,7 +48,7 @@ export async function vistaMetas(anioPedido) {
 async function formulario(meta, datos) {
   let personas = [];
   try { personas = (await api('/personas')).filter((p) => p.activo && !p.es_socio || p.id === meta?.persona?.id); } catch (e) { return fallo(e); }
-  const socios = datos.socios ?? (await api('/metas')).socios;
+  const socios = datos.socios ?? [];
   const titulo = el('input', { name: 'titulo', value: meta?.titulo ?? '', maxlength: '200', required: true });
   const categoria = el('select', { name: 'categoria' }, ['Empresa', 'Personal'].map((c) => el('option', { value: c, selected: meta?.categoria === c }, c)));
   const responsable = el('select', { name: 'responsableId' }, el('option', { value: '' }, 'Los dos'),
@@ -58,7 +58,7 @@ async function formulario(meta, datos) {
   const fecha = el('input', { name: 'fechaLimite', type: 'date', value: meta?.fechaLimite ?? '' });
   const error = el('p', { class: 'error', hidden: true });
   const guardar = el('button', { class: 'boton primario chico', onclick: async () => {
-    const cuerpo = { titulo: titulo.value, categoria: categoria.value, responsableId: responsable.value || null, personaId: persona.value || null, fechaLimite: fecha.value || null };
+    const cuerpo = { anio: meta ? undefined : datos.anio, titulo: titulo.value, categoria: categoria.value, responsableId: responsable.value || null, personaId: persona.value || null, fechaLimite: fecha.value || null };
     guardar.disabled = true;
     try {
       if (meta) { await api(`/metas/${meta.id}`, { metodo: 'PUT', cuerpo }); cerrarDialogo(); aviso('Meta guardada'); ir(`#/meta/${meta.id}`); }
@@ -102,9 +102,9 @@ export async function vistaMeta(id) {
   const pasos = el('div', { class: 'meta-pasos' },
     m.pasos.map((p) => el('div', { class: 'fila-quitar' },
       el('label', { class: `paso${p.hecho ? ' hecho' : ''}` },
-        el('input', { type: 'checkbox', checked: p.hecho, onchange: (e) => accion(() => api(`/metas/${id}/pasos/${p.id}`, { metodo: 'PATCH', cuerpo: { hecho: e.target.checked } }), recargar) }),
+        el('input', { type: 'checkbox', checked: p.hecho, disabled: m.concluida, onchange: (e) => accion(() => api(`/metas/${id}/pasos/${p.id}`, { metodo: 'PATCH', cuerpo: { hecho: e.target.checked } }), recargar) }),
         el('span', {}, p.texto)),
-      el('button', { class: 'icono-boton', 'aria-label': `Quitar el paso ${p.texto}`, onclick: async () => {
+      m.concluida ? el('span') : el('button', { class: 'icono-boton', 'aria-label': `Quitar el paso ${p.texto}`, onclick: async () => {
         if (await confirmar('Quitar paso', `Se quita "${p.texto}".`, 'Quitar', true)) accion(() => api(`/metas/${id}/pasos/${p.id}`, { metodo: 'DELETE' }), recargar);
       } }, icono('cruz')))),
     m.concluida ? null : el('div', { class: 'fila-campos', style: 'margin-top: 8px' },
@@ -130,7 +130,7 @@ export async function vistaMeta(id) {
       el('p', {}, n.texto))));
 
   const botones = el('div', { class: 'meta-botones' },
-    el('button', { class: 'boton suave chico', onclick: async () => formulario(m, { socios: (await api('/metas')).socios }) }, 'Editar'),
+    el('button', { class: 'boton suave chico', onclick: () => formulario(m, { socios: m.socios }) }, 'Editar'),
     m.concluida
       ? el('button', { class: 'boton suave chico', onclick: () => accion(() => api(`/metas/${id}/reabrir`, { metodo: 'POST' }), recargar) }, 'Reabrir')
       : el('button', { class: 'boton primario chico', onclick: async () => {

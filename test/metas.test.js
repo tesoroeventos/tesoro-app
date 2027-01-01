@@ -171,3 +171,29 @@ test('el equipo no ve ni toca las metas', async () => {
   await eq('get', `/metas/${id}`).expect(403);
   await eq('post', '/metas').expect(403);
 });
+
+test('una meta nueva puede ir al año que viene; a un año pasado no', async () => {
+  const { adm, meta, nueva } = await preparar();
+  const id = await nueva({ anio: ANIO + 1 });
+  assert.equal((await meta(id)).anio, ANIO + 1);
+  assert.equal((await adm('post', '/metas', { titulo: 'X', categoria: 'Empresa', anio: ANIO - 1 }).expect(400)).body.error, 'La meta tiene que ser de este año o de uno que viene');
+});
+
+test('pasar una meta de un año viejo la trae al año actual', async () => {
+  const { nueva, meta, adm, db } = await preparar();
+  const id = await nueva();
+  db.prepare('UPDATE metas SET anio = ? WHERE id = ?').run(ANIO - 2, id);
+  await adm('post', `/metas/${id}/pasar`).expect(204);
+  assert.equal((await meta(id)).anio, ANIO);
+});
+
+test('ids y tildes con tipos raros se rechazan', async () => {
+  const { adm, nueva } = await preparar();
+  for (const responsableId of [true, [1], 1.5, 'uno']) {
+    assert.equal((await adm('post', '/metas', { titulo: 'X', categoria: 'Empresa', responsableId }).expect(400)).body.error, 'Ese socio no existe');
+  }
+  assert.equal((await adm('post', '/metas', { titulo: 'X', categoria: 'Empresa', personaId: true }).expect(400)).body.error, 'Esa persona no existe');
+  const id = await nueva();
+  const paso = (await adm('post', `/metas/${id}/pasos`, { texto: 'A' }).expect(201)).body.id;
+  assert.equal((await adm('patch', `/metas/${id}/pasos/${paso}`, { hecho: 'false' }).expect(400)).body.error, 'Hecho tiene que ser sí o no');
+});

@@ -27,6 +27,9 @@ with sync_playwright() as p:
     check('el avance sale de los pasos', pg.inner_text('.avance-numero') == '33%')
     pg.fill('textarea[name=nota]', 'Editor listo, falta probarlo'); pg.click('button:text-is("Agregar nota")'); pg.wait_for_selector('text=Editor listo, falta probarlo')
     pg.screenshot(path=D + 'm2-meta-pasos.png', full_page=True)
+    pg.click('button:text-is("Editar")'); pg.fill('dialog input[name=titulo]', 'Terminar la app de iluminación y probarla')
+    pg.click('dialog button:text-is("Guardar")'); pg.wait_for_selector('h1:has-text("y probarla")')
+    check('editar desde el detalle', 'Matias' in pg.inner_text('.meta-datos'))
     pg.click('a.volver')
 
     # Meta de personal, a mano

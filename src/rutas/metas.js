@@ -7,6 +7,7 @@ const CATEGORIAS = ['Empresa', 'Personal'];
 const texto = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const anioActual = () => Number(hoyAR().slice(0, 4));
 const vacio = (v) => v == null || v === '';
+const leerId = (v) => (Number.isInteger(v) && v > 0 ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN);
 
 class Mal extends Error {}
 
@@ -16,9 +17,11 @@ function leerDatos(db, b = {}) {
   if (!CATEGORIAS.includes(b.categoria)) throw new Mal('La meta tiene que ser de Empresa o de Personal');
   const fechaLimite = vacio(b.fechaLimite) ? null : String(b.fechaLimite);
   if (fechaLimite && !esFechaValida(fechaLimite)) throw new Mal('La fecha límite no es válida');
-  const responsableId = vacio(b.responsableId) ? null : Number(b.responsableId);
+  const responsableId = vacio(b.responsableId) ? null : leerId(b.responsableId);
+  if (Number.isNaN(responsableId)) throw new Mal('Ese socio no existe');
   if (responsableId != null && !db.prepare('SELECT 1 FROM admins WHERE id = ?').get(responsableId)) throw new Mal('Ese socio no existe');
-  const personaId = vacio(b.personaId) ? null : Number(b.personaId);
+  const personaId = vacio(b.personaId) ? null : leerId(b.personaId);
+  if (Number.isNaN(personaId)) throw new Mal('Esa persona no existe');
   if (personaId != null && !db.prepare('SELECT 1 FROM personas WHERE id = ?').get(personaId)) throw new Mal('Esa persona no existe');
   return { titulo, categoria: b.categoria, fechaLimite, responsableId, personaId };
 }
@@ -59,11 +62,11 @@ export function rutasMetas() {
     const hoy = hoyAR();
     const anio = Number.isInteger(Number(req.query.anio)) && Number(req.query.anio) > 2000 ? Number(req.query.anio) : anioActual();
     const metas = db(req).prepare(`${CONSULTA} WHERE m.anio = ? ORDER BY m.concluida_en IS NOT NULL, m.fecha_limite IS NULL, m.fecha_limite, m.id`).all(anio).map((m) => armar(m, hoy));
-    const anios = [...new Set([anioActual(), anio, ...db(req).prepare('SELECT DISTINCT anio FROM metas').all().map((x) => x.anio)])].sort();
+    const anios = [...new Set([anioActual(), anio, ...db(req).prepare('SELECT DISTINCT anio FROM metas').all().map((x) => x.anio)])].sort((a, b) => a - b);
     const total = metas.length;
     const avance = total ? Math.round(metas.reduce((s, m) => s + (m.concluida ? 100 : m.avance), 0) / total) : 0;
     const socios = db(req).prepare('SELECT id, nombre FROM admins ORDER BY id').all();
-    res.json({ anio, anios, socios, resumen: { avance, concluidas: metas.filter((m) => m.concluida).length, total }, metas });
+    res.json({ anio, anioActual: anioActual(), anios, socios, resumen: { avance, concluidas: metas.filter((m) => m.concluida).length, total }, metas });
   });
 
   r.get('/metas/:id', requiereAdmin, (req, res) => {
@@ -71,13 +74,16 @@ export function rutasMetas() {
     const pasos = db(req).prepare('SELECT id, texto, hecho FROM meta_pasos WHERE meta_id = ? ORDER BY orden, id').all(m.id).map((p) => ({ ...p, hecho: !!p.hecho }));
     const notas = db(req).prepare(`SELECT n.id, n.texto, n.fecha, a.nombre AS autor FROM meta_notas n LEFT JOIN admins a ON a.id = n.admin_id
       WHERE n.meta_id = ? ORDER BY n.fecha DESC, n.id DESC`).all(m.id);
-    res.json({ ...armar(m, hoyAR()), avanceManual: m.avance_manual, pasos, notas });
+    const socios = db(req).prepare('SELECT id, nombre FROM admins ORDER BY id').all();
+    res.json({ ...armar(m, hoyAR()), avanceManual: m.avance_manual, pasos, notas, socios });
   });
 
   r.post('/metas', requiereAdmin, conErrores((req, res) => {
     const d = leerDatos(db(req), req.body);
+    const anio = vacio(req.body?.anio) ? anioActual() : Number(req.body.anio);
+    if (!Number.isInteger(anio) || anio < anioActual() || anio > anioActual() + 5) throw new Mal('La meta tiene que ser de este año o de uno que viene');
     const id = Number(db(req).prepare('INSERT INTO metas (anio, titulo, categoria, responsable_id, persona_id, fecha_limite, creada) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(anioActual(), d.titulo, d.categoria, d.responsableId, d.personaId, d.fechaLimite, new Date().toISOString()).lastInsertRowid);
+      .run(anio, d.titulo, d.categoria, d.responsableId, d.personaId, d.fechaLimite, new Date().toISOString()).lastInsertRowid);
     res.status(201).json({ id });
   }));
 
@@ -124,6 +130,7 @@ export function rutasMetas() {
     const b = req.body ?? {};
     const t = 'texto' in b ? texto(b.texto, 300) : p.texto;
     if (!t) return res.status(400).json({ error: 'Falta el texto del paso' });
+    if ('hecho' in b && typeof b.hecho !== 'boolean') return res.status(400).json({ error: 'Hecho tiene que ser sí o no' });
     const hecho = 'hecho' in b ? (b.hecho ? 1 : 0) : p.hecho;
     db(req).prepare('UPDATE meta_pasos SET texto = ?, hecho = ? WHERE id = ?').run(t, hecho, p.id);
     res.status(204).end();
@@ -167,7 +174,8 @@ export function rutasMetas() {
   r.post('/metas/:id/pasar', requiereAdmin, (req, res) => {
     const m = buscar(req, res); if (!m) return;
     if (m.concluida_en) return res.status(409).json({ error: 'La meta ya está concluida' });
-    db(req).prepare('UPDATE metas SET anio = anio + 1 WHERE id = ?').run(m.id);
+    // Una meta de un año viejo viene al actual; si no, al siguiente.
+    db(req).prepare('UPDATE metas SET anio = max(anio + 1, ?) WHERE id = ?').run(anioActual(), m.id);
     res.status(204).end();
   });
 
