@@ -89,6 +89,21 @@ const MIGRACIONES = [
       rol TEXT NOT NULL, texto TEXT NOT NULL, hora TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS consultas_mensajes_consulta ON consultas_mensajes(consulta_id, hora, id);`);
   },
+  // 10: metas del año de los socios, con pasos y notas de avance.
+  (db) => {
+    db.exec(`CREATE TABLE IF NOT EXISTS metas (
+      id INTEGER PRIMARY KEY, anio INTEGER NOT NULL, titulo TEXT NOT NULL, categoria TEXT NOT NULL,
+      responsable_id INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+      persona_id INTEGER REFERENCES personas(id) ON DELETE SET NULL,
+      fecha_limite TEXT, avance_manual INTEGER NOT NULL DEFAULT 0, concluida_en TEXT, creada TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS metas_anio ON metas(anio);
+    CREATE TABLE IF NOT EXISTS meta_pasos (
+      id INTEGER PRIMARY KEY, meta_id INTEGER NOT NULL REFERENCES metas(id) ON DELETE CASCADE,
+      texto TEXT NOT NULL, hecho INTEGER NOT NULL DEFAULT 0, orden INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS meta_notas (
+      id INTEGER PRIMARY KEY, meta_id INTEGER NOT NULL REFERENCES metas(id) ON DELETE CASCADE,
+      texto TEXT NOT NULL, fecha TEXT NOT NULL, admin_id INTEGER REFERENCES admins(id) ON DELETE SET NULL, creada TEXT NOT NULL);`);
+  },
 ];
 
 function migrar(db) {
